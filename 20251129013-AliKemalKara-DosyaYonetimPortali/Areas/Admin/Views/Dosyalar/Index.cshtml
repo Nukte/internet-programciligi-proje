@@ -1,4 +1,4 @@
-@model List<Dosya>
+﻿@model List<Dosya>
 @{
     ViewData["Title"] = "Dosyalar";
     var kullanicilar = (List<Kullanici>)ViewBag.Kullanicilar;
@@ -39,7 +39,7 @@
                         <td class="text-muted">@(d.Klasor?.Ad ?? "/")</td>
                         <td>@Yardimcilar.Boyut(d.BoyutByte)</td>
                         <td class="small text-muted">@d.YuklenmeTarihi.ToString("dd.MM.yyyy HH:mm")</td>
-                        <td>@if (d.SilindiMi) { <span class="badge text-bg-warning">Çöpte</span> } else { <span class="badge text-bg-success">Aktif</span> }</td>
+                        <td>@if (d.SilindiMi) { <span class="badge bg-warning text-dark">Çöpte</span> } else { <span class="badge bg-success">Aktif</span> }</td>
                         <td class="text-end text-nowrap">
                             <a href="@Url.Action("Indir", "Dosyalar", new { area = "", id = d.Id })" class="btn btn-sm btn-outline-primary" title="İndir"><i class="bi bi-download"></i></a>
                             <button type="button" class="btn btn-sm btn-outline-danger" title="Kalıcı sil"

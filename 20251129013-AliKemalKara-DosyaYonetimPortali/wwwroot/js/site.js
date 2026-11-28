@@ -1,4 +1,4 @@
-// Kullanıcı ve admin arayüzlerinin ortak AJAX yardımcıları
+﻿// Kullanıcı ve admin arayüzlerinin ortak AJAX yardımcıları
 
 // Anti-forgery token'ı header ile göndererek POST isteği atar
 function ajaxPost(url, data) {
@@ -13,7 +13,7 @@ function ajaxPost(url, data) {
 // Sağ altta Bootstrap toast bildirimi gösterir
 function bildir(mesaj, basarili = true) {
     const toast = $(`
-        <div class="toast align-items-center text-bg-${basarili ? 'success' : 'danger'} border-0" role="alert" aria-live="assertive">
+        <div class="toast align-items-center text-white bg-${basarili ? 'success' : 'danger'} border-0" role="alert" aria-live="assertive">
             <div class="d-flex">
                 <div class="toast-body"></div>
                 <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>

@@ -1,4 +1,4 @@
-@model List<KullaniciListeVM>
+﻿@model List<KullaniciListeVM>
 @{
     ViewData["Title"] = "Kullanıcılar";
 }
@@ -23,7 +23,7 @@
                     <tr>
                         <td class="fw-semibold">@k.AdSoyad</td>
                         <td>@k.Email</td>
-                        <td><span class="badge @(k.Rol == Roller.Admin ? "text-bg-danger" : "text-bg-secondary")">@k.Rol</span></td>
+                        <td><span class="badge @(k.Rol == Roller.Admin ? "bg-danger" : "bg-secondary")">@k.Rol</span></td>
                         <td>@item.DosyaSayisi</td>
                         <td style="min-width:160px">
                             <div class="progress" style="height:6px"><div class="progress-bar @(yuzde > 90 ? "bg-danger" : "")" style="width:@yuzde.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
