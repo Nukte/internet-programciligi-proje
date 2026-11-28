@@ -38,6 +38,15 @@ namespace _20251129013_AliKemalKara_DosyaYonetimPortali.Repositories
             return await Sorgu(filtre, includes).ToListAsync();
         }
 
+        // Belirtilen alana göre azalan sıralayıp ilk "adet" kaydı getirir (son işlemler, son dosyalar vb.)
+        public async Task<List<T>> GetSonAsync<TKey>(Expression<Func<T, TKey>> siralama, int adet, Expression<Func<T, bool>>? filtre = null, params Expression<Func<T, object?>>[] includes)
+        {
+            return await Sorgu(filtre, includes)
+                .OrderByDescending(siralama)
+                .Take(adet)
+                .ToListAsync();
+        }
+
         public async Task<T?> GetAsync(Expression<Func<T, bool>> filtre, params Expression<Func<T, object?>>[] includes)
         {
             return await Sorgu(filtre, includes).FirstOrDefaultAsync();

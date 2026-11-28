@@ -1,0 +1,50 @@
+.admin-sidebar {
+    width: 240px;
+    min-height: 100vh;
+    flex-shrink: 0;
+}
+
+.admin-sidebar .nav-link {
+    color: rgba(255, 255, 255, .75);
+}
+
+.admin-sidebar .nav-link:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, .08);
+}
+
+.admin-sidebar .nav-link.active {
+    color: #fff;
+}
+
+.admin-sidebar .nav-link i {
+    width: 1.4rem;
+    display: inline-block;
+}
+
+.stat-card .stat-icon {
+    font-size: 2rem;
+    opacity: .85;
+}
+
+@media (max-width: 767.98px) {
+    .admin-sidebar {
+        width: 72px;
+        padding: .75rem !important;
+    }
+
+    .admin-sidebar .nav-link {
+        font-size: 0;
+        text-align: center;
+    }
+
+    .admin-sidebar .nav-link i,
+    .admin-sidebar > a i {
+        font-size: 1.2rem;
+    }
+
+    .admin-sidebar > a {
+        font-size: 0 !important;
+        text-align: center;
+    }
+}
