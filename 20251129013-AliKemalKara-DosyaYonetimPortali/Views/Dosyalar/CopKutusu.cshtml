@@ -1,0 +1,33 @@
+@model List<Dosya>
+@{
+    ViewData["Title"] = "Çöp Kutusu";
+}
+<h1 class="h4 mb-3"><i class="bi bi-trash3"></i> Çöp Kutusu</h1>
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Ad</th><th>Boyut</th><th>Silinme Tarihi</th><th class="text-end">İşlemler</th></tr></thead>
+            <tbody>
+                @foreach (var d in Model)
+                {
+                    <tr>
+                        <td><i class="bi bi-file-earmark me-1 text-muted"></i> @d.OrijinalAd</td>
+                        <td>@Yardimcilar.Boyut(d.BoyutByte)</td>
+                        <td class="small text-muted">@d.SilinmeTarihi?.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="text-end text-nowrap">
+                            <form asp-action="GeriAl" asp-route-id="@d.Id" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-outline-success" title="Geri al"><i class="bi bi-arrow-counterclockwise"></i> Geri Al</button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Kalıcı sil"
+                                    data-sil-url="@Url.Action("KaliciSil", new { id = d.Id })" data-onay="Dosya kalıcı olarak silinecek. Emin misiniz?"><i class="bi bi-x-lg"></i> Kalıcı Sil</button>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="4" class="text-center text-muted py-5">Çöp kutusu boş.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

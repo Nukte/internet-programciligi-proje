@@ -1,0 +1,122 @@
+@model DosyalarimVM
+@{
+    ViewData["Title"] = "Dosyalarım";
+    var klasorId = Model.AktifKlasor?.Id;
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-0 fs-5">
+            <li class="breadcrumb-item"><a asp-action="Index" asp-route-klasorId=""><i class="bi bi-house"></i> Dosyalarım</a></li>
+            @foreach (var k in Model.Yol)
+            {
+                <li class="breadcrumb-item"><a asp-action="Index" asp-route-klasorId="@k.Id">@k.Ad</a></li>
+            }
+        </ol>
+    </nav>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#klasorModal"><i class="bi bi-folder-plus"></i> Yeni Klasör</button>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#yukleModal"><i class="bi bi-upload"></i> Dosya Yükle</button>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2">
+        <div class="d-flex justify-content-between small mb-1">
+            <span>Depolama</span>
+            <span>@Yardimcilar.Boyut(Model.KullanilanByte) / @Model.KotaMB MB</span>
+        </div>
+        <div class="progress" style="height:6px">
+            <div class="progress-bar @(Model.KotaYuzde > 90 ? "bg-danger" : "")" style="width:@Model.KotaYuzde.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Ad</th><th>Boyut</th><th>Tarih</th><th class="text-end">İşlemler</th></tr></thead>
+            <tbody>
+                @if (Model.AktifKlasor != null)
+                {
+                    <tr>
+                        <td colspan="4"><a asp-action="Index" asp-route-klasorId="@Model.AktifKlasor.UstKlasorId" class="text-decoration-none"><i class="bi bi-arrow-90deg-up"></i> Üst klasör</a></td>
+                    </tr>
+                }
+                @foreach (var k in Model.AltKlasorler)
+                {
+                    <tr>
+                        <td><a asp-action="Index" asp-route-klasorId="@k.Id" class="text-decoration-none fw-semibold"><i class="bi bi-folder-fill text-warning me-1"></i> @k.Ad</a></td>
+                        <td class="text-muted">-</td>
+                        <td class="small text-muted">@k.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="text-end">
+                            <form asp-action="KlasorSil" asp-route-id="@k.Id" method="post" class="d-inline" onsubmit="return confirm('Klasör silinsin mi?')">
+                                <button class="btn btn-sm btn-outline-danger" title="Klasörü sil"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @foreach (var d in Model.Dosyalar)
+                {
+                    <tr>
+                        <td><i class="bi bi-file-earmark me-1 text-primary"></i> @d.OrijinalAd</td>
+                        <td>@Yardimcilar.Boyut(d.BoyutByte)</td>
+                        <td class="small text-muted">@d.YuklenmeTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Indir" asp-route-id="@d.Id" class="btn btn-sm btn-outline-primary" title="İndir"><i class="bi bi-download"></i></a>
+                            <button type="button" class="btn btn-sm btn-outline-success paylas-btn" title="Paylaşım linki oluştur" data-url="@Url.Action("Paylas", new { id = d.Id })"><i class="bi bi-share"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Çöpe taşı"
+                                    data-sil-url="@Url.Action("CopeTasi", new { id = d.Id })" data-onay="Dosya çöp kutusuna taşınsın mı?"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.AltKlasorler.Any() && !Model.Dosyalar.Any())
+                {
+                    <tr><td colspan="4" class="text-center text-muted py-5"><i class="bi bi-inbox fs-1 d-block"></i>Bu klasör boş.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="yukleModal" tabindex="-1" aria-labelledby="yukleBaslik" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-action="Yukle" method="post" enctype="multipart/form-data" class="modal-content">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="yukleBaslik">Dosya Yükle</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+            <div class="modal-body">
+                <input type="hidden" name="klasorId" value="@klasorId" />
+                <input type="file" name="dosya" class="form-control" required accept="@string.Join(",", DosyalarController.IzinliUzantilar)" />
+                <div class="form-text">En fazla 20 MB. İzin verilen türler: @string.Join(", ", DosyalarController.IzinliUzantilar)</div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Yükle</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="klasorModal" tabindex="-1" aria-labelledby="klasorBaslik" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-action="KlasorOlustur" method="post" class="modal-content">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="klasorBaslik">Yeni Klasör</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+            <div class="modal-body">
+                <input type="hidden" name="ustKlasorId" value="@klasorId" />
+                <label for="klasorAd" class="form-label">Klasör adı</label>
+                <input id="klasorAd" name="ad" class="form-control" maxlength="100" required />
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Oluştur</button></div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // AJAX ile paylaşım linki oluşturup panoya kopyalar
+        $(document).on('click', '.paylas-btn', function () {
+            ajaxPost($(this).data('url'))
+                .done(res => {
+                    if (!res.basarili) return bildir(res.mesaj, false);
+                    navigator.clipboard?.writeText(res.link);
+                    prompt(res.mesaj + ' Link panoya kopyalandı:', res.link);
+                })
+                .fail(() => bildir('İşlem sırasında bir hata oluştu.', false));
+        });
+    </script>
+}

@@ -1,9 +1,34 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Ana Sayfa";
 }
+<section class="text-center py-5">
+    <i class="bi bi-cloud-arrow-up-fill display-1 text-primary"></i>
+    <h1 class="display-5 fw-semibold mt-3">Dosyalarınız güvende, her yerden erişilebilir</h1>
+    <p class="lead text-muted col-lg-8 mx-auto">Dosyalarınızı yükleyin, klasörlerle düzenleyin ve tek tıkla paylaşım linki oluşturun.</p>
+    <div class="d-flex justify-content-center gap-2 mt-4">
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a asp-controller="Dosyalar" asp-action="Index" class="btn btn-primary btn-lg">Dosyalarıma Git</a>
+        }
+        else
+        {
+            <a asp-controller="Hesap" asp-action="Kayit" class="btn btn-primary btn-lg">Ücretsiz Kayıt Ol</a>
+            <a asp-controller="Hesap" asp-action="Giris" class="btn btn-outline-secondary btn-lg">Giriş Yap</a>
+        }
+    </div>
+</section>
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="row g-4 py-4">
+    <div class="col-md-3"><div class="card border-0 shadow-sm h-100 text-center p-3">
+        <i class="bi bi-folder2-open fs-1 text-warning"></i><h2 class="h6 mt-2">Klasörler</h2><p class="small text-muted mb-0">İç içe klasörlerle dosyalarınızı düzenleyin.</p>
+    </div></div>
+    <div class="col-md-3"><div class="card border-0 shadow-sm h-100 text-center p-3">
+        <i class="bi bi-share fs-1 text-success"></i><h2 class="h6 mt-2">Paylaşım Linki</h2><p class="small text-muted mb-0">Üye olmayanlarla 7 gün geçerli linkle paylaşın.</p>
+    </div></div>
+    <div class="col-md-3"><div class="card border-0 shadow-sm h-100 text-center p-3">
+        <i class="bi bi-trash3 fs-1 text-danger"></i><h2 class="h6 mt-2">Çöp Kutusu</h2><p class="small text-muted mb-0">Yanlışlıkla silinen dosyaları geri alın.</p>
+    </div></div>
+    <div class="col-md-3"><div class="card border-0 shadow-sm h-100 text-center p-3">
+        <i class="bi bi-shield-lock fs-1 text-primary"></i><h2 class="h6 mt-2">Güvenli Depolama</h2><p class="small text-muted mb-0">Dosyalar sadece yetkili kullanıcılar tarafından indirilebilir.</p>
+    </div></div>
+</section>
