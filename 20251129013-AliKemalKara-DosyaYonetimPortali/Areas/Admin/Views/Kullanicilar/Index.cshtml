@@ -1,0 +1,74 @@
+@model List<KullaniciListeVM>
+@{
+    ViewData["Title"] = "Kullanıcılar";
+}
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <form method="get" class="d-flex gap-2">
+            <input name="q" value="@ViewBag.Q" class="form-control form-control-sm" placeholder="Ad veya e-posta ara..." />
+            <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+        </form>
+        <a asp-action="Ekle" class="btn btn-sm btn-primary"><i class="bi bi-person-plus"></i> Yeni Kullanıcı</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Ad Soyad</th><th>E-posta</th><th>Rol</th><th>Dosya</th><th>Kota Kullanımı</th><th>Durum</th><th>Kayıt</th><th class="text-end">İşlemler</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    var k = item.Kullanici;
+                    var yuzde = Math.Min(100, item.KullanilanByte * 100.0 / (k.KotaMB * 1024L * 1024));
+                    <tr>
+                        <td class="fw-semibold">@k.AdSoyad</td>
+                        <td>@k.Email</td>
+                        <td><span class="badge @(k.Rol == Roller.Admin ? "text-bg-danger" : "text-bg-secondary")">@k.Rol</span></td>
+                        <td>@item.DosyaSayisi</td>
+                        <td style="min-width:160px">
+                            <div class="progress" style="height:6px"><div class="progress-bar @(yuzde > 90 ? "bg-danger" : "")" style="width:@yuzde.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+                            <div class="small text-muted">@Yardimcilar.Boyut(item.KullanilanByte) / @k.KotaMB MB</div>
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm durum-btn @(k.AktifMi ? "btn-success" : "btn-outline-secondary")"
+                                    data-url="@Url.Action("DurumDegistir", new { id = k.Id })">
+                                @(k.AktifMi ? "Aktif" : "Pasif")
+                            </button>
+                        </td>
+                        <td class="small text-muted">@k.KayitTarihi.ToString("dd.MM.yyyy")</td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Duzenle" asp-route-id="@k.Id" class="btn btn-sm btn-outline-primary" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Sil"
+                                    data-sil-url="@Url.Action("Sil", new { id = k.Id })"
+                                    data-onay="@k.AdSoyad ve tüm dosyaları kalıcı olarak silinecek. Emin misiniz?">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Kullanıcı bulunamadı.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // AJAX ile aktif/pasif değiştirme, sayfa yenilenmez
+        $(document).on('click', '.durum-btn', function () {
+            const btn = $(this);
+            ajaxPost(btn.data('url'))
+                .done(res => {
+                    bildir(res.mesaj, res.basarili);
+                    if (!res.basarili) return;
+                    btn.toggleClass('btn-success', res.aktifMi)
+                       .toggleClass('btn-outline-secondary', !res.aktifMi)
+                       .text(res.aktifMi ? 'Aktif' : 'Pasif');
+                })
+                .fail(() => bildir('İşlem sırasında bir hata oluştu.', false));
+        });
+    </script>
+}

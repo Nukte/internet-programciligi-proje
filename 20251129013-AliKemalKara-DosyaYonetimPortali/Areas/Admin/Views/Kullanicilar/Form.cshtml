@@ -1,0 +1,53 @@
+@model KullaniciFormVM
+@{
+    var yeni = Model.Id == 0;
+    ViewData["Title"] = yeni ? "Yeni Kullanıcı" : "Kullanıcı Düzenle";
+}
+<div class="card border-0 shadow-sm" style="max-width:640px">
+    <div class="card-body p-4">
+        <form asp-action="@(yeni ? "Ekle" : "Duzenle")" method="post">
+            <input type="hidden" asp-for="Id" />
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+            <div class="mb-3">
+                <label asp-for="AdSoyad" class="form-label"></label>
+                <input asp-for="AdSoyad" class="form-control" />
+                <span asp-validation-for="AdSoyad" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Sifre" class="form-label"></label>
+                <input asp-for="Sifre" class="form-control" autocomplete="new-password" />
+                @if (!yeni)
+                {
+                    <div class="form-text">Değiştirmek istemiyorsanız boş bırakın.</div>
+                }
+                <span asp-validation-for="Sifre" class="text-danger small"></span>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Rol" class="form-label"></label>
+                    <select asp-for="Rol" class="form-select">
+                        <option value="@Roller.Uye">Üye</option>
+                        <option value="@Roller.Admin">Admin</option>
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="KotaMB" class="form-label"></label>
+                    <input asp-for="KotaMB" class="form-control" />
+                    <span asp-validation-for="KotaMB" class="text-danger small"></span>
+                </div>
+            </div>
+            <div class="form-check form-switch mb-4">
+                <input asp-for="AktifMi" class="form-check-input" />
+                <label asp-for="AktifMi" class="form-check-label"></label>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Kaydet</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+        </form>
+    </div>
+</div>
+@section Scripts { <partial name="/Views/Shared/_ValidationScriptsPartial.cshtml" /> }
