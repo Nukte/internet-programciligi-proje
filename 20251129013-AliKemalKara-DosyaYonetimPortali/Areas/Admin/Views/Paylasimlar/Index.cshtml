@@ -1,0 +1,55 @@
+@model List<Paylasim>
+@{
+    ViewData["Title"] = "Paylaşımlar";
+}
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Dosya</th><th>Paylaşan</th><th>Link</th><th>Oluşturma</th><th>Bitiş</th><th>İndirme</th><th>Durum</th><th class="text-end">Sil</th></tr></thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    var link = Url.Action("Paylasilan", "Dosyalar", new { area = "", token = p.Token }, Context.Request.Scheme);
+                    var suresiDoldu = p.BitisTarihi < DateTime.Now;
+                    <tr>
+                        <td>@p.Dosya?.OrijinalAd</td>
+                        <td>@p.Dosya?.Kullanici?.AdSoyad</td>
+                        <td><a href="@link" target="_blank" class="small font-monospace">/p/@p.Token[..8]…</a></td>
+                        <td class="small text-muted">@p.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="small @(suresiDoldu ? "text-danger" : "text-muted")">@(p.BitisTarihi?.ToString("dd.MM.yyyy HH:mm") ?? "Süresiz")</td>
+                        <td>@p.IndirmeSayisi</td>
+                        <td>
+                            <button type="button" class="btn btn-sm durum-btn @(p.AktifMi ? "btn-success" : "btn-outline-secondary")"
+                                    data-url="@Url.Action("DurumDegistir", new { id = p.Id })">@(p.AktifMi ? "Aktif" : "İptal")</button>
+                        </td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Sil"
+                                    data-sil-url="@Url.Action("Sil", new { id = p.Id })" data-onay="Paylaşım silinsin mi?"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Henüz paylaşım yok.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).on('click', '.durum-btn', function () {
+            const btn = $(this);
+            ajaxPost(btn.data('url'))
+                .done(res => {
+                    bildir(res.mesaj, res.basarili);
+                    if (!res.basarili) return;
+                    btn.toggleClass('btn-success', res.aktifMi)
+                       .toggleClass('btn-outline-secondary', !res.aktifMi)
+                       .text(res.aktifMi ? 'Aktif' : 'İptal');
+                })
+                .fail(() => bildir('İşlem sırasında bir hata oluştu.', false));
+        });
+    </script>
+}

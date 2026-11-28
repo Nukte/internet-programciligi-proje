@@ -1,0 +1,57 @@
+@model List<Dosya>
+@{
+    ViewData["Title"] = "Dosyalar";
+    var kullanicilar = (List<Kullanici>)ViewBag.Kullanicilar;
+    string durum = ViewBag.Durum;
+}
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-4"><input name="q" value="@ViewBag.Q" class="form-control form-control-sm" placeholder="Dosya adı ara..." /></div>
+            <div class="col-md-3">
+                <select name="kullaniciId" class="form-select form-select-sm">
+                    <option value="">Tüm kullanıcılar</option>
+                    @foreach (var k in kullanicilar)
+                    {
+                        <option value="@k.Id" selected="@(k.Id == (int?)ViewBag.KullaniciId)">@k.AdSoyad</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="durum" class="form-select form-select-sm">
+                    <option value="aktif" selected="@(durum == "aktif")">Aktif dosyalar</option>
+                    <option value="cop" selected="@(durum == "cop")">Çöp kutusundakiler</option>
+                    <option value="hepsi" selected="@(durum == "hepsi")">Tümü</option>
+                </select>
+            </div>
+            <div class="col-md-2"><button class="btn btn-sm btn-outline-secondary w-100"><i class="bi bi-funnel"></i> Filtrele</button></div>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Dosya</th><th>Sahibi</th><th>Klasör</th><th>Boyut</th><th>Yüklenme</th><th>Durum</th><th class="text-end">İşlemler</th></tr></thead>
+            <tbody>
+                @foreach (var d in Model)
+                {
+                    <tr>
+                        <td>@d.OrijinalAd</td>
+                        <td>@d.Kullanici?.AdSoyad</td>
+                        <td class="text-muted">@(d.Klasor?.Ad ?? "/")</td>
+                        <td>@Yardimcilar.Boyut(d.BoyutByte)</td>
+                        <td class="small text-muted">@d.YuklenmeTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@if (d.SilindiMi) { <span class="badge text-bg-warning">Çöpte</span> } else { <span class="badge text-bg-success">Aktif</span> }</td>
+                        <td class="text-end text-nowrap">
+                            <a href="@Url.Action("Indir", "Dosyalar", new { area = "", id = d.Id })" class="btn btn-sm btn-outline-primary" title="İndir"><i class="bi bi-download"></i></a>
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Kalıcı sil"
+                                    data-sil-url="@Url.Action("Sil", new { id = d.Id })" data-onay="'@d.OrijinalAd' kalıcı olarak silinecek. Emin misiniz?"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Dosya bulunamadı.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
