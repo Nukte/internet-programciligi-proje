@@ -5,7 +5,7 @@ using System.Linq.Expressions;
 namespace _20251129013_AliKemalKara_DosyaYonetimPortali.Repositories
 {
     // IRepository arayüzünün Entity Framework Core ile yazılmış hali.
-    // T yerine hangi tablo verilirse (Dosya, Klasor...) o tablo üzerinde çalışır.
+   
     public class Repository<T> : IRepository<T> where T : class
     {
         private readonly AppDbContext _context;
