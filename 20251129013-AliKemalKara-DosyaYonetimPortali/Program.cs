@@ -6,33 +6,53 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
+// Uygulamanın başlangıç noktası.
+// 1. bölüm: servisleri kaydet (Dependency Injection)
+// 2. bölüm: istek hattını (middleware) ve rotaları ayarla, uygulamayı başlat
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// ---------------- 1. SERVİSLER ----------------
+
+// MVC: controller + view desteği
 builder.Services.AddControllersWithViews();
-builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+
+// Veritabanı: AppDbContext, SQL Server'a appsettings.json'daki "Default" bağlantı cümlesiyle bağlanır
+builder.Services.AddDbContext<AppDbContext>(options =>
+{
+    options.UseSqlServer(builder.Configuration.GetConnectionString("Default"));
+});
+
+// Repository: biri IRepository<X> isterse ona Repository<X> verilir. Scoped = her HTTP isteği için bir tane.
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
-// AJAX isteklerinde anti-forgery token header ile gönderilir
-builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
+// AutoMapper: projedeki Profile sınıflarını (Mapping/MapProfile.cs) bulup dönüşüm kurallarını yükler
+builder.Services.AddAutoMapper(cfg => { }, typeof(Program).Assembly);
+
+// AJAX isteklerinde anti-forgery token, "RequestVerificationToken" adlı header ile gönderilir
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+});
 
 // Cookie bazlı oturum açma
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(o =>
+    .AddCookie(options =>
     {
-        o.LoginPath = "/Hesap/Giris";
-        o.LogoutPath = "/Hesap/Cikis";
-        o.AccessDeniedPath = "/Hesap/ErisimEngellendi";
-        o.Cookie.Name = "DosyaPortali.Auth";
-        o.Cookie.HttpOnly = true;
-        o.ExpireTimeSpan = TimeSpan.FromHours(2);
-        o.SlidingExpiration = true;
-        // Yönetici kullanıcıyı pasif yaptığında veya sildiğinde oturumu hemen düşür
-        o.Events.OnValidatePrincipal = async ctx =>
+        options.LoginPath = "/Hesap/Giris";                    // Giriş yapmamış kullanıcı buraya yönlendirilir
+        options.LogoutPath = "/Hesap/Cikis";
+        options.AccessDeniedPath = "/Hesap/ErisimEngellendi";  // Yetkisi olmayan kullanıcı buraya yönlendirilir
+        options.Cookie.Name = "DosyaPortali.Auth";
+        options.Cookie.HttpOnly = true;                        // JavaScript cookie'yi okuyamaz (güvenlik)
+        options.ExpireTimeSpan = TimeSpan.FromHours(2);        // Oturum süresi 2 saat
+        options.SlidingExpiration = true;                      // Kullanıcı işlem yaptıkça süre uzar
+
+        // Her istekte çalışır: yönetici kullanıcıyı pasif yaptıysa veya sildiyse oturumu hemen düşür
+        options.Events.OnValidatePrincipal = async context =>
         {
-            var kullaniciRepo = ctx.HttpContext.RequestServices.GetRequiredService<IRepository<Kullanici>>();
-            var idYazisi = ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            var kullaniciRepo = context.HttpContext.RequestServices.GetRequiredService<IRepository<Kullanici>>();
+
+            // Cookie'deki kullanıcı Id'sini oku
+            var idYazisi = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
 
             Kullanici? kullanici = null;
             if (int.TryParse(idYazisi, out var kullaniciId))
@@ -40,38 +60,43 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 kullanici = await kullaniciRepo.GetByIdAsync(kullaniciId);
             }
 
+            // Kullanıcı artık yoksa veya pasifse oturumu kapat
             if (kullanici == null || !kullanici.AktifMi)
             {
-                ctx.RejectPrincipal();
-                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             }
         };
     });
 
 var app = builder.Build();
 
+// Açılışta bekleyen migration'ları uygula ve ilk admin/demo kullanıcılarını ekle
 await DbSeeder.SeedAsync(app.Services);
 
-// Configure the HTTP request pipeline.
+// ---------------- 2. İSTEK HATTI (MIDDLEWARE) ----------------
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+app.UseStaticFiles();      // wwwroot içindeki css, js, resim dosyaları
 
 app.UseRouting();
 
+// Sıra önemli: önce "kim bu?" (Authentication), sonra "buraya girebilir mi?" (Authorization)
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Admin area rotası: /Admin/Kullanicilar/Index gibi adresler
 app.MapControllerRoute(
     name: "areas",
     pattern: "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}");
 
+// Varsayılan rota: /Hesap/Giris, /Dosyalar/Index gibi adresler
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
