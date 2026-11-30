@@ -1,8 +1,20 @@
+@* "Dosyalarım" sayfası: giriş yapan kullanıcının bulunduğu klasördeki alt klasörleri ve dosyaları listeler.
+   Modeli: DosyalarimVM (AktifKlasor, Yol, AltKlasorler, Dosyalar, KullanilanByte, KotaMB, KotaYuzde). *@
 @model DosyalarimVM
 @{
     ViewData["Title"] = "Dosyalarım";
+
+    // Şu an açık olan klasörün Id'si (kök dizindeysek null). Yükleme / klasör oluşturma formlarına gönderilir.
     var klasorId = Model.AktifKlasor?.Id;
+
+    // Kota %90'ı geçtiyse ilerleme çubuğu kırmızı olsun
+    string kotaSinifi = "";
+    if (Model.KotaYuzde > 90)
+    {
+        kotaSinifi = "bg-danger";
+    }
 }
+@* Üst kısım: klasör yolu (breadcrumb) + Yeni Klasör / Dosya Yükle butonları (modal açar) *@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb mb-0 fs-5">
@@ -19,6 +31,7 @@
     </div>
 </div>
 
+@* Depolama kotası çubuğu *@
 <div class="card border-0 shadow-sm mb-3">
     <div class="card-body py-2">
         <div class="d-flex justify-content-between small mb-1">
@@ -26,11 +39,12 @@
             <span>@Yardimcilar.Boyut(Model.KullanilanByte) / @Model.KotaMB MB</span>
         </div>
         <div class="progress" style="height:6px">
-            <div class="progress-bar @(Model.KotaYuzde > 90 ? "bg-danger" : "")" style="width:@Model.KotaYuzde.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+            <div class="progress-bar @kotaSinifi" style="width:@Model.KotaYuzde.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
         </div>
     </div>
 </div>
 
+@* Tablo: önce "Üst klasör" satırı, sonra alt klasörler, sonra dosyalar; hiçbiri yoksa "boş" satırı *@
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -61,6 +75,7 @@
                         <td><i class="bi bi-file-earmark me-1 text-primary"></i> @d.OrijinalAd</td>
                         <td>@Yardimcilar.Boyut(d.BoyutByte)</td>
                         <td class="small text-muted">@d.YuklenmeTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                        @* İndir (normal link) | Paylaş (AJAX, aşağıdaki script) | Çöpe taşı (AJAX, site.js'teki data-sil-url işleyicisi) *@
                         <td class="text-end text-nowrap">
                             <a asp-action="Indir" asp-route-id="@d.Id" class="btn btn-sm btn-outline-primary" title="İndir"><i class="bi bi-download"></i></a>
                             <button type="button" class="btn btn-sm btn-outline-success paylas-btn" title="Paylaşım linki oluştur" data-url="@Url.Action("Paylas", new { id = d.Id })"><i class="bi bi-share"></i></button>
@@ -78,6 +93,7 @@
     </div>
 </div>
 
+@* Dosya yükleme modalı: DosyalarController.Yukle action'ına multipart form gönderir *@
 <div class="modal fade" id="yukleModal" tabindex="-1" aria-labelledby="yukleBaslik" aria-hidden="true">
     <div class="modal-dialog">
         <form asp-action="Yukle" method="post" enctype="multipart/form-data" class="modal-content">
@@ -92,6 +108,7 @@
     </div>
 </div>
 
+@* Yeni klasör modalı: DosyalarController.KlasorOlustur action'ına gönderir (ustKlasorId = açık klasör) *@
 <div class="modal fade" id="klasorModal" tabindex="-1" aria-labelledby="klasorBaslik" aria-hidden="true">
     <div class="modal-dialog">
         <form asp-action="KlasorOlustur" method="post" class="modal-content">
@@ -110,10 +127,17 @@
     <script>
         // AJAX ile paylaşım linki oluşturup panoya kopyalar
         $(document).on('click', '.paylas-btn', function () {
+            // 1) Butonun data-url'indeki Paylas action'ına POST at
             ajaxPost($(this).data('url'))
                 .done(res => {
-                    if (!res.basarili) return bildir(res.mesaj, false);
+                    // 2) Sunucu hata döndürdüyse kırmızı bildirim göster ve dur
+                    if (!res.basarili) {
+                        bildir(res.mesaj, false);
+                        return;
+                    }
+                    // 3) Linki panoya kopyala (?. : tarayıcı panoyu desteklemiyorsa bu satırı atlar)
                     navigator.clipboard?.writeText(res.link);
+                    // 4) Linki ayrıca bir kutuda göster ki kullanıcı elle de kopyalayabilsin
                     prompt(res.mesaj + ' Link panoya kopyalandı:', res.link);
                 })
                 .fail(() => bildir('İşlem sırasında bir hata oluştu.', false));

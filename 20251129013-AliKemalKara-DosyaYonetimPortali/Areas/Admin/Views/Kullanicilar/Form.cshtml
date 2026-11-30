@@ -1,11 +1,27 @@
+@* Admin > Kullanıcı ekleme ve düzenleme formu (ikisi aynı view'ı kullanır).
+   Modeli: KullaniciFormVM. Id == 0 ise yeni kullanıcı, değilse var olan kullanıcı düzenleniyor. *@
 @model KullaniciFormVM
 @{
+    // Id 0 ise yeni kayıt demektir
     var yeni = Model.Id == 0;
-    ViewData["Title"] = yeni ? "Yeni Kullanıcı" : "Kullanıcı Düzenle";
+
+    // Yeni kayıtsa başlık "Yeni Kullanıcı" ve form Ekle'ye; değilse "Kullanıcı Düzenle" ve form Duzenle'ye gider
+    string formAction;
+    if (yeni)
+    {
+        ViewData["Title"] = "Yeni Kullanıcı";
+        formAction = "Ekle";
+    }
+    else
+    {
+        ViewData["Title"] = "Kullanıcı Düzenle";
+        formAction = "Duzenle";
+    }
 }
 <div class="card border-0 shadow-sm" style="max-width:640px">
     <div class="card-body p-4">
-        <form asp-action="@(yeni ? "Ekle" : "Duzenle")" method="post">
+        @* Form: Id gizli alanda taşınır; şifre düzenlemede boş bırakılırsa değişmez *@
+        <form asp-action="@formAction" method="post">
             <input type="hidden" asp-for="Id" />
             <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
             <div class="mb-3">
@@ -50,4 +66,5 @@
         </form>
     </div>
 </div>
+@* İstemci tarafı doğrulama script'leri (Admin area'dan olduğu için tam yol verilir) *@
 @section Scripts { <partial name="/Views/Shared/_ValidationScriptsPartial.cshtml" /> }

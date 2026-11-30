@@ -1,4 +1,6 @@
-﻿@model List<Dosya>
+﻿@* Admin > Dosyalar: tüm kullanıcıların dosyalarını filtreleyerek listeler (ad, sahibi, aktif/çöp durumu).
+   Modeli: List<Dosya>. Filtre değerleri ViewBag ile gelir: Q (arama), KullaniciId, Durum, Kullanicilar (açılır liste). *@
+@model List<Dosya>
 @{
     ViewData["Title"] = "Dosyalar";
     var kullanicilar = (List<Kullanici>)ViewBag.Kullanicilar;
@@ -6,6 +8,7 @@
 }
 <div class="card border-0 shadow-sm">
     <div class="card-header bg-white">
+        @* Filtre formu: GET ile gönderilir; seçili değerler selected="true/false" ile korunur *@
         <form method="get" class="row g-2 align-items-center">
             <div class="col-md-4"><input name="q" value="@ViewBag.Q" class="form-control form-control-sm" placeholder="Dosya adı ara..." /></div>
             <div class="col-md-3">
@@ -27,6 +30,7 @@
             <div class="col-md-2"><button class="btn btn-sm btn-outline-secondary w-100"><i class="bi bi-funnel"></i> Filtrele</button></div>
         </form>
     </div>
+    @* Dosya tablosu; "Kalıcı sil" butonu site.js'teki data-sil-url işleyicisiyle AJAX çalışır *@
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead class="table-light"><tr><th>Dosya</th><th>Sahibi</th><th>Klasör</th><th>Boyut</th><th>Yüklenme</th><th>Durum</th><th class="text-end">İşlemler</th></tr></thead>
@@ -36,6 +40,7 @@
                     <tr>
                         <td>@d.OrijinalAd</td>
                         <td>@d.Kullanici?.AdSoyad</td>
+                        @* ?? : dosya bir klasörde değilse (Klasor null) kök dizin "/" yazılır *@
                         <td class="text-muted">@(d.Klasor?.Ad ?? "/")</td>
                         <td>@Yardimcilar.Boyut(d.BoyutByte)</td>
                         <td class="small text-muted">@d.YuklenmeTarihi.ToString("dd.MM.yyyy HH:mm")</td>

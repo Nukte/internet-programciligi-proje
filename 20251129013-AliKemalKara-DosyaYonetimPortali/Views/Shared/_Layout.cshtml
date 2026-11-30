@@ -1,4 +1,6 @@
 ﻿<!DOCTYPE html>
+@* Kullanıcı tarafının ana şablonu (layout). Modeli yok.
+   Üst menü, TempData mesajları, alt bilgi ve ortak script'ler burada; her sayfanın içeriği @RenderBody() yerine gelir. *@
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
@@ -20,6 +22,7 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="anaMenu">
+                    @* Sol menü: giriş yapan kullanıcı ek olarak Dosyalarım ve Çöp Kutusu linklerini görür *@
                     <ul class="navbar-nav me-auto">
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a></li>
                         @if (User.Identity?.IsAuthenticated == true)
@@ -28,6 +31,7 @@
                             <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Dosyalar" asp-action="CopKutusu">Çöp Kutusu</a></li>
                         }
                     </ul>
+                    @* Sağ menü: giriş yapmışsa (Admin ise panel linki) + ad + Çıkış; yapmamışsa Giriş / Kayıt *@
                     <ul class="navbar-nav">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
@@ -54,6 +58,7 @@
     </header>
 
     <main role="main" class="container py-4 flex-grow-1">
+        @* Controller'ın TempData["Mesaj"] / TempData["Hata"] ile bıraktığı tek seferlik uyarılar *@
         @if (TempData["Mesaj"] is string mesaj)
         {
             <div class="alert alert-success alert-dismissible fade show">@mesaj<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
@@ -69,8 +74,10 @@
         <div class="container small">&copy; 2026 Dosya Yönetim Portalı - Ali Kemal Kara</div>
     </footer>
 
+    @* site.js'teki bildir() fonksiyonu toast mesajlarını bu kutuya ekler *@
     <div id="bildirimler" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 
+    @* AJAX POST'lar için anti-forgery token (site.js'teki ajaxPost bunu okur), ardından ortak script'ler *@
     @Html.AntiForgeryToken()
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

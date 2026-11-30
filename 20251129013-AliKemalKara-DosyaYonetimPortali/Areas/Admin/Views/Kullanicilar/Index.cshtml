@@ -1,15 +1,19 @@
-﻿@model List<KullaniciListeVM>
+﻿@* Admin > Kullanıcılar listesi: arama, kota kullanımı, aktif/pasif butonu (AJAX), düzenle ve sil.
+   Modeli: List<KullaniciListeVM> (her öğe: Kullanici, DosyaSayisi, KullanilanByte). Arama metni ViewBag.Q'da gelir. *@
+@model List<KullaniciListeVM>
 @{
     ViewData["Title"] = "Kullanıcılar";
 }
 <div class="card border-0 shadow-sm">
     <div class="card-header bg-white d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        @* Arama formu: GET ile ?q=... olarak aynı sayfaya gider *@
         <form method="get" class="d-flex gap-2">
             <input name="q" value="@ViewBag.Q" class="form-control form-control-sm" placeholder="Ad veya e-posta ara..." />
             <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
         </form>
         <a asp-action="Ekle" class="btn btn-sm btn-primary"><i class="bi bi-person-plus"></i> Yeni Kullanıcı</a>
     </div>
+    @* Kullanıcı tablosu: her satır bir kullanıcı *@
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
@@ -19,20 +23,55 @@
                 @foreach (var item in Model)
                 {
                     var k = item.Kullanici;
+
+                    // Kota doluluk yüzdesi: kullanılan byte / (kota MB * 1024 * 1024), en fazla 100
                     var yuzde = Math.Min(100, item.KullanilanByte * 100.0 / (k.KotaMB * 1024L * 1024));
+
+                    // Rol rozetinin rengi: Admin kırmızı, diğerleri gri
+                    string rolSinifi;
+                    if (k.Rol == Roller.Admin)
+                    {
+                        rolSinifi = "bg-danger";
+                    }
+                    else
+                    {
+                        rolSinifi = "bg-secondary";
+                    }
+
+                    // Kota %90'ı geçtiyse ilerleme çubuğu kırmızı
+                    string kotaSinifi = "";
+                    if (yuzde > 90)
+                    {
+                        kotaSinifi = "bg-danger";
+                    }
+
+                    // Durum butonunun rengi ve yazısı (aktif: yeşil "Aktif", pasif: gri "Pasif")
+                    string durumSinifi;
+                    string durumMetni;
+                    if (k.AktifMi)
+                    {
+                        durumSinifi = "btn-success";
+                        durumMetni = "Aktif";
+                    }
+                    else
+                    {
+                        durumSinifi = "btn-outline-secondary";
+                        durumMetni = "Pasif";
+                    }
                     <tr>
                         <td class="fw-semibold">@k.AdSoyad</td>
                         <td>@k.Email</td>
-                        <td><span class="badge @(k.Rol == Roller.Admin ? "bg-danger" : "bg-secondary")">@k.Rol</span></td>
+                        <td><span class="badge @rolSinifi">@k.Rol</span></td>
                         <td>@item.DosyaSayisi</td>
                         <td style="min-width:160px">
-                            <div class="progress" style="height:6px"><div class="progress-bar @(yuzde > 90 ? "bg-danger" : "")" style="width:@yuzde.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+                            <div class="progress" style="height:6px"><div class="progress-bar @kotaSinifi" style="width:@yuzde.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
                             <div class="small text-muted">@Yardimcilar.Boyut(item.KullanilanByte) / @k.KotaMB MB</div>
                         </td>
+                        @* Aktif/Pasif butonu: tıklanınca aşağıdaki script AJAX ile DurumDegistir'e gider *@
                         <td>
-                            <button type="button" class="btn btn-sm durum-btn @(k.AktifMi ? "btn-success" : "btn-outline-secondary")"
+                            <button type="button" class="btn btn-sm durum-btn @durumSinifi"
                                     data-url="@Url.Action("DurumDegistir", new { id = k.Id })">
-                                @(k.AktifMi ? "Aktif" : "Pasif")
+                                @durumMetni
                             </button>
                         </td>
                         <td class="small text-muted">@k.KayitTarihi.ToString("dd.MM.yyyy")</td>
@@ -60,13 +99,27 @@
         // AJAX ile aktif/pasif değiştirme, sayfa yenilenmez
         $(document).on('click', '.durum-btn', function () {
             const btn = $(this);
+            // 1) Butonun data-url'indeki DurumDegistir action'ına POST at
             ajaxPost(btn.data('url'))
                 .done(res => {
+                    // 2) Sonucu bildirim olarak göster; başarısızsa dur
                     bildir(res.mesaj, res.basarili);
-                    if (!res.basarili) return;
+                    if (!res.basarili) {
+                        return;
+                    }
+
+                    // 3) Yeni duruma göre buton yazısını seç
+                    let yeniMetin;
+                    if (res.aktifMi) {
+                        yeniMetin = 'Aktif';
+                    } else {
+                        yeniMetin = 'Pasif';
+                    }
+
+                    // 4) Butonun rengini ve yazısını güncelle (aktif: yeşil, pasif: gri çerçeveli)
                     btn.toggleClass('btn-success', res.aktifMi)
                        .toggleClass('btn-outline-secondary', !res.aktifMi)
-                       .text(res.aktifMi ? 'Aktif' : 'Pasif');
+                       .text(yeniMetin);
                 })
                 .fail(() => bildir('İşlem sırasında bir hata oluştu.', false));
         });

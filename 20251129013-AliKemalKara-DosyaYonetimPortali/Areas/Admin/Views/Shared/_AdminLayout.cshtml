@@ -1,6 +1,18 @@
+@* Admin panelinin ana şablonu (layout). Modeli yok.
+   Solda menü (sidebar), üstte başlık + Çıkış; sayfa içeriği @RenderBody() yerine gelir. *@
 @{
+    // Şu an hangi controller açık? (örn. "Kullanicilar") Menüde o linki vurgulamak için kullanılır.
     var aktif = ViewContext.RouteData.Values["controller"]?.ToString();
-    string Sinif(string c) => aktif == c ? "nav-link active" : "nav-link";
+
+    // Menü linkinin CSS sınıfını verir: açık olan sayfanın linki "active" olur.
+    string Sinif(string c)
+    {
+        if (aktif == c)
+        {
+            return "nav-link active";
+        }
+        return "nav-link";
+    }
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -14,6 +26,7 @@
 </head>
 <body>
     <div class="d-flex">
+        @* Sol menü: her link Sinif("...") ile aktifse vurgulanır *@
         <nav class="admin-sidebar bg-dark text-white d-flex flex-column p-3">
             <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="text-white text-decoration-none fs-5 fw-semibold mb-4">
                 <i class="bi bi-hdd-stack"></i> Yönetim Paneli
@@ -40,6 +53,7 @@
                 </div>
             </header>
             <main class="p-4">
+                @* Controller'ın TempData ile bıraktığı tek seferlik başarı / hata mesajları *@
                 @if (TempData["Mesaj"] is string mesaj)
                 {
                     <div class="alert alert-success alert-dismissible fade show">@mesaj<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
@@ -53,8 +67,10 @@
         </div>
     </div>
 
+    @* site.js'teki bildir() fonksiyonu toast mesajlarını bu kutuya ekler *@
     <div id="bildirimler" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 
+    @* AJAX POST'lar için anti-forgery token (site.js'teki ajaxPost bunu okur), ardından ortak script'ler *@
     @Html.AntiForgeryToken()
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

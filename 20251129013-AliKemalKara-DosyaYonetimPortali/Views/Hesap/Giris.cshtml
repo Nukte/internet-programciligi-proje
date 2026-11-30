@@ -1,3 +1,5 @@
+@* Giriş sayfası. Modeli: GirisVM (Email, Sifre, BeniHatirla, ReturnUrl).
+   Form HesapController.Giris [HttpPost] action'ına gönderilir. *@
 @model _20251129013_AliKemalKara_DosyaYonetimPortali.Models.ViewModels.GirisVM
 @{
     ViewData["Title"] = "Giriş Yap";
@@ -7,6 +9,7 @@
         <div class="card shadow-sm border-0">
             <div class="card-body p-4">
                 <h1 class="h4 mb-4 text-center"><i class="bi bi-box-arrow-in-right text-primary"></i> Giriş Yap</h1>
+                @* Giriş formu: ReturnUrl gizli alanda taşınır, giriş sonrası kullanıcı o sayfaya döner *@
                 <form asp-action="Giris" method="post">
                     <input type="hidden" asp-for="ReturnUrl" />
                     <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
@@ -31,4 +34,5 @@
         </div>
     </div>
 </div>
+@* İstemci tarafı doğrulama (jQuery Validation) script'leri *@
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }

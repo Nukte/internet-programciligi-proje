@@ -1,7 +1,10 @@
+@* Admin > Paylaşımlar: oluşturulmuş tüm paylaşım linklerini listeler; linki iptal/aktif etme (AJAX) ve silme.
+   Modeli: List<Paylasim> (Dosya ve dosyanın sahibi Kullanici ile birlikte). *@
 @model List<Paylasim>
 @{
     ViewData["Title"] = "Paylaşımlar";
 }
+@* Paylaşım tablosu: her satır bir paylaşım linki *@
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -9,18 +12,52 @@
             <tbody>
                 @foreach (var p in Model)
                 {
+                    // Herkese açık paylaşım sayfasının tam adresi (http://.../p/token)
                     var link = Url.Action("Paylasilan", "Dosyalar", new { area = "", token = p.Token }, Context.Request.Scheme);
+
+                    // Bitiş tarihi geçtiyse tarih kırmızı yazılır
                     var suresiDoldu = p.BitisTarihi < DateTime.Now;
+                    string bitisSinifi;
+                    if (suresiDoldu)
+                    {
+                        bitisSinifi = "text-danger";
+                    }
+                    else
+                    {
+                        bitisSinifi = "text-muted";
+                    }
+
+                    // Bitiş tarihi yoksa "Süresiz" yazılır
+                    string bitisMetni = "Süresiz";
+                    if (p.BitisTarihi != null)
+                    {
+                        bitisMetni = p.BitisTarihi.Value.ToString("dd.MM.yyyy HH:mm");
+                    }
+
+                    // Durum butonunun rengi ve yazısı (aktif: yeşil "Aktif", iptal: gri "İptal")
+                    string durumSinifi;
+                    string durumMetni;
+                    if (p.AktifMi)
+                    {
+                        durumSinifi = "btn-success";
+                        durumMetni = "Aktif";
+                    }
+                    else
+                    {
+                        durumSinifi = "btn-outline-secondary";
+                        durumMetni = "İptal";
+                    }
                     <tr>
                         <td>@p.Dosya?.OrijinalAd</td>
                         <td>@p.Dosya?.Kullanici?.AdSoyad</td>
                         <td><a href="@link" target="_blank" class="small font-monospace">/p/@p.Token[..8]…</a></td>
                         <td class="small text-muted">@p.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm")</td>
-                        <td class="small @(suresiDoldu ? "text-danger" : "text-muted")">@(p.BitisTarihi?.ToString("dd.MM.yyyy HH:mm") ?? "Süresiz")</td>
+                        <td class="small @bitisSinifi">@bitisMetni</td>
                         <td>@p.IndirmeSayisi</td>
+                        @* Aktif/İptal butonu: tıklanınca aşağıdaki script AJAX ile DurumDegistir'e gider *@
                         <td>
-                            <button type="button" class="btn btn-sm durum-btn @(p.AktifMi ? "btn-success" : "btn-outline-secondary")"
-                                    data-url="@Url.Action("DurumDegistir", new { id = p.Id })">@(p.AktifMi ? "Aktif" : "İptal")</button>
+                            <button type="button" class="btn btn-sm durum-btn @durumSinifi"
+                                    data-url="@Url.Action("DurumDegistir", new { id = p.Id })">@durumMetni</button>
                         </td>
                         <td class="text-end">
                             <button type="button" class="btn btn-sm btn-outline-danger" title="Sil"
@@ -39,15 +76,30 @@
 
 @section Scripts {
     <script>
+        // AJAX ile paylaşımı aktif/iptal etme, sayfa yenilenmez
         $(document).on('click', '.durum-btn', function () {
             const btn = $(this);
+            // 1) Butonun data-url'indeki DurumDegistir action'ına POST at
             ajaxPost(btn.data('url'))
                 .done(res => {
+                    // 2) Sonucu bildirim olarak göster; başarısızsa dur
                     bildir(res.mesaj, res.basarili);
-                    if (!res.basarili) return;
+                    if (!res.basarili) {
+                        return;
+                    }
+
+                    // 3) Yeni duruma göre buton yazısını seç
+                    let yeniMetin;
+                    if (res.aktifMi) {
+                        yeniMetin = 'Aktif';
+                    } else {
+                        yeniMetin = 'İptal';
+                    }
+
+                    // 4) Butonun rengini ve yazısını güncelle (aktif: yeşil, iptal: gri çerçeveli)
                     btn.toggleClass('btn-success', res.aktifMi)
                        .toggleClass('btn-outline-secondary', !res.aktifMi)
-                       .text(res.aktifMi ? 'Aktif' : 'İptal');
+                       .text(yeniMetin);
                 })
                 .fail(() => bildir('İşlem sırasında bir hata oluştu.', false));
         });
