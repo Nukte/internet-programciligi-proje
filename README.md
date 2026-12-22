@@ -2,64 +2,45 @@
 
 İnternet Programcılığı I dersi proje ödevi. Ali Kemal Kara, 20251129013.
 
-ASP.NET Core 8 MVC ile geliştirilmiş, Google Drive / Dropbox benzeri bir dosya yönetim portalı.
+ASP.NET Core 8 MVC ile geliştirilmiş, Google Drive benzeri bir dosya yönetim portalı. Kullanıcılar dosyalarını klasörlerde saklar ve linkle paylaşır; yöneticiler bütün sistemi tek bir panelden yönetir.
 
-## Kullanılan Teknolojiler
+![Dosyalarım ve paylaşım linki](docs/ekran/paylasim.jpg)
 
-- ASP.NET Core 8 MVC (Visual Studio 2022+)
-- Entity Framework Core 8, **Code-First**, SQL Server (LocalDB)
-- **ASP.NET Core Identity**: kullanıcı, rol, parola hash'leme, 3 hatalı girişte kilitleme
-- **Repository deseni**: `GenericRepository<T>` ve her tablo için ayrı repository (`FileRepository`, `FolderRepository`, `ShareRepository`, `ActivityLogRepository`)
-- **AutoMapper**: entity ve ViewModel dönüşümleri (`Mapping/MapProfile.cs`)
-- **SignalR**: admin dashboard'unun canlı güncellenmesi
-- **Notyf** (AspNetCoreHero.ToastNotification) bildirimleri
-- Bootstrap 5, Bootstrap Icons, jQuery **AJAX**
+## Teknolojiler
+
+ASP.NET Core 8 MVC · EF Core 8 Code-First (SQL Server LocalDB) · ASP.NET Core Identity · Repository deseni · AutoMapper · SignalR · jQuery AJAX · Bootstrap 5 · Notyf
 
 ## Özellikler
 
-**Kullanıcı arayüzü**
-- Kullanıcı adıyla giriş, fotoğraflı kayıt, çıkış
-- Profil düzenleme (ad, e-posta, fotoğraf) ve parola değiştirme
-- İç içe klasörler, dosya yükleme (uzantı, 20 MB boyut ve kullanıcı kotası kontrolü), indirme
-- Çöp kutusu (geri alma, kalıcı silme)
+**Kullanıcı**
+- Kullanıcı adıyla giriş, fotoğraflı kayıt, Türkçe hata mesajları, 3 hatalı girişte kilitleme
+- İç içe klasörler, dosya yükleme (uzantı, 20 MB ve kota kontrolü), indirme
 - 7 gün geçerli paylaşım linki (giriş yapmadan indirilebilir)
+- Çöp kutusu: geri alma ve kalıcı silme
 
-**Yönetim paneli (`/Admin`, sadece Admin rolü)**
-- Dashboard: istatistikler, son dosyalar, son işlemler. **SignalR** ile sayfa yenilenmeden güncellenir.
-- Kullanıcı yönetimi: ekleme, düzenleme, kota ayarı, aktif/pasif yapma, silme
-- **Rol yönetimi**: rol ekleme, adını değiştirme, silme ve kullanıcılara rol atama
-- Tüm dosyalar: arama, kullanıcı ve durum filtresi, indirme, kalıcı silme
-- Paylaşım linklerini iptal etme / silme
-- İşlem geçmişi (log)
+**Yönetim paneli** (`/Admin`, sadece Admin rolü)
+- Dashboard: istatistikler ve son işlemler, **SignalR** ile sayfa yenilenmeden güncellenir
+- Kullanıcı yönetimi: ekleme, düzenleme, kota, **AJAX** ile aktif/pasif yapma
+- Rol yönetimi ve kullanıcılara rol atama
+- Bütün dosyalar (filtreleme), paylaşım linkleri, işlem geçmişi
 
-**AJAX kullanılan bölümler:** kullanıcı aktif/pasif ve silme, rol silme, admin dosya silme, paylaşım iptal/silme, kullanıcının dosyayı çöpe taşıması, kalıcı silme ve paylaşım linki oluşturma.
+## Ekran Görüntüleri
 
-**SignalR olayları** (`Hubs/GeneralHub.cs`, adres `/general-hub`):
-
-| Olay | Ne zaman gönderilir |
+| Kayıt | Dashboard |
 |---|---|
-| `onFileAdd` / `onFileUpdate` / `onFileDelete` | Dosya yükleme / çöpe atma, geri alma / kalıcı silme |
-| `onUserAdd` / `onUserDelete` | Kayıt olma, admin kullanıcı ekleme / kullanıcı silme |
-| `onShareAdd` / `onShareUpdate` / `onShareDelete` | Paylaşım oluşturma / iptal etme / silme |
+| ![Kayıt](docs/ekran/kayit.jpg) | ![Dashboard](docs/ekran/dashboard.jpg) |
+| **Kullanıcılar** | **Dosyalar** |
+| ![Kullanıcılar](docs/ekran/kullanicilar.jpg) | ![Dosyalar](docs/ekran/dosyalar.jpg) |
 
-## Veritabanı
+**SignalR canlı güncelleme:** Solda yönetici paneli, sağda kullanıcı. Kullanıcı dosya yükleyip paylaşınca yönetici sayfası kendiliğinden güncelleniyor.
 
-| Tablo | Açıklama |
-|---|---|
-| AspNetUsers, AspNetRoles, AspNetUserRoles ... | Identity tabloları (`AppUser`: ad soyad, fotoğraf, kota, aktiflik) |
-| Folders | Kendine referanslı (`ParentFolderId`) klasör ağacı |
-| Files | Dosya bilgileri; fiziksel dosya `Uploads/` klasöründe Guid adla tutulur. `IsActive = false` çöp kutusu demektir |
-| Shares | Token'lı paylaşım linkleri, bitiş tarihi, indirme sayısı |
-| ActivityLogs | Kullanıcı işlemlerinin geçmişi |
-
-Bütün tablolar `BaseEntity`'den (Id, IsActive, Created, Updated) türer.
+![SignalR](docs/ekran/signalr.jpg)
 
 ## Kurulum
 
-1. Projeyi Visual Studio ile açın (`.sln`).
-2. `appsettings.json` içindeki `sqlCon` bağlantısı (varsayılan: `(localdb)\MSSQLLocalDB`, veritabanı `FilePortalDb`) gerekirse değiştirilir.
-3. Çalıştırın. Uygulama açılışta migration'ları otomatik uygular, rolleri ve varsayılan kullanıcıları ekler.
-   (Elle uygulamak için: Package Manager Console → `Update-Database`)
+1. `.sln` dosyasını Visual Studio ile açın.
+2. Gerekirse `appsettings.json` içindeki `sqlCon` bağlantısını değiştirin (varsayılan `(localdb)\MSSQLLocalDB`, veritabanı `FilePortalDb`).
+3. Çalıştırın. Migration'lar, roller ve varsayılan kullanıcılar açılışta otomatik eklenir.
 
 | Rol | Kullanıcı Adı | Parola |
 |---|---|---|
@@ -69,15 +50,10 @@ Bütün tablolar `BaseEntity`'den (Id, IsActive, Created, Updated) türer.
 ## Proje Yapısı
 
 ```
-Controllers/     Home (giriş, kayıt, profil), MyFiles (kullanıcı dosyaları),
-                 Admin, User, Role, File, Share, Log (yönetim paneli)
-Hubs/            GeneralHub (SignalR)
-Models/          Entity'ler, AppDbContext, SeedData
-ViewModels/      Form ve sayfa modelleri (UserModel, FileModel, ResultModel ...)
-Repositories/    GenericRepository ve tablo repository'leri
-Mapping/         AutoMapper MapProfile
-Localisation/    Identity hata mesajlarının Türkçesi
-Helpers/         Dosya yardımcıları, Identity claim fabrikası
-Migrations/      EF Core Code-First migration'ları
-Views/Shared/    _Layout (kullanıcı) ve _LayoutAdmin (yönetim paneli)
+Controllers/   Home, MyFiles (kullanıcı) · Admin, User, Role, File, Share, Log (yönetim)
+Models/        Entity'ler (BaseEntity'den türer), AppDbContext, SeedData
+Repositories/  GenericRepository ve tablo repository'leri
+ViewModels/    Form ve sayfa modelleri
+Hubs/          GeneralHub (SignalR, /general-hub)
+Mapping/       AutoMapper profili
 ```
