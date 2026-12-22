@@ -1,0 +1,33 @@
+@* Admin > Bir kullanıcıya rol atama. Bütün roller checkbox olarak listelenir, kullanıcıda olanlar işaretli gelir.
+   Modeli: UserRolesModel *@
+@model UserRolesModel
+@{
+    ViewData["Title"] = "Rol Atama";
+    Layout = "_LayoutAdmin";
+}
+<div class="card border-0 shadow-sm" style="max-width:480px">
+    <div class="card-body p-4">
+        <h2 class="h6 mb-1">@Model.FullName</h2>
+        <p class="text-muted small mb-4">@Model.UserName</p>
+
+        <form asp-controller="Role" asp-action="UserRoles" method="post">
+            <input type="hidden" asp-for="UserId" />
+
+            @* Listeyi for ile yazıyoruz ki input adları Roles[0].IsSelected şeklinde olsun;
+               böylece POST'ta liste UserRolesModel.Roles'a geri dolar *@
+            @for (int i = 0; i < Model.Roles.Count; i++)
+            {
+                <div class="form-check form-switch mb-2">
+                    <input type="hidden" asp-for="Roles[i].RoleName" />
+                    <input asp-for="Roles[i].IsSelected" class="form-check-input" />
+                    <label asp-for="Roles[i].IsSelected" class="form-check-label">@Model.Roles[i].RoleName</label>
+                </div>
+            }
+
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Kaydet</button>
+                <a asp-controller="User" asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>

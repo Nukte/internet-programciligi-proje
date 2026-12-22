@@ -80,6 +80,7 @@
                         <td class="small text-muted">@u.Created.ToString("dd.MM.yyyy HH:mm")</td>
                         <td class="text-end text-nowrap">
                             <a class="btn btn-sm btn-outline-primary" asp-controller="User" asp-action="Update" asp-route-id="@u.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                            <a class="btn btn-sm btn-outline-primary" asp-controller="Role" asp-action="UserRoles" asp-route-id="@u.Id" title="Rolleri"><i class="bi bi-person-badge"></i></a>
                             <button type="button" class="btn btn-sm btn-outline-danger" title="Sil"
                                     data-delete-url="@Url.Action("Delete", "User", new { id = u.Id })"
                                     data-confirm="Kullanıcı ve bütün dosyaları silinsin mi?">

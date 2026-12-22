@@ -12,6 +12,7 @@ namespace FilePortal.Mapping
             CreateMap<Folder, FolderModel>().ReverseMap();
             CreateMap<FileItem, FileModel>().ReverseMap();
             CreateMap<ActivityLog, ActivityLogModel>().ReverseMap();
+            CreateMap<AppRole, RoleModel>().ReverseMap();
 
             // Paylaşımda dosya adı ve sahibi farklı isimde olduğu için elle gösteriliyor
             CreateMap<Share, ShareModel>()
