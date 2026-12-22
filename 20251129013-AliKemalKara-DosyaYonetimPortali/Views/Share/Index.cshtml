@@ -1,0 +1,104 @@
+@* Admin > Paylaşımlar: oluşturulmuş tüm paylaşım linklerini listeler; linki iptal/aktif etme (AJAX) ve silme.
+   Modeli: List<ShareModel> (FileName ve OwnerName dolu gelir). *@
+@model List<ShareModel>
+@{
+    ViewData["Title"] = "Paylaşımlar";
+    Layout = "_LayoutAdmin";
+}
+@* Paylaşım tablosu: her satır bir paylaşım linki *@
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Dosya</th><th>Paylaşan</th><th>Link</th><th>Oluşturma</th><th>Bitiş</th><th>İndirme</th><th>Durum</th><th class="text-end">Sil</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model)
+                {
+                    // Herkese açık paylaşım sayfasının tam adresi (http://.../s/token)
+                    string link = Context.Request.Scheme + "://" + Context.Request.Host + "/s/" + s.Token;
+
+                    // Bitiş tarihi yoksa "Süresiz"; geçtiyse kırmızı yazılır
+                    string expireText = "Süresiz";
+                    string expireClass = "text-muted";
+                    if (s.ExpireDate != null)
+                    {
+                        expireText = s.ExpireDate.Value.ToString("dd.MM.yyyy HH:mm");
+                        if (s.ExpireDate.Value < DateTime.Now)
+                        {
+                            expireClass = "text-danger";
+                        }
+                    }
+
+                    // Durum butonunun rengi ve yazısı (aktif: yeşil "Aktif", iptal: gri "İptal")
+                    string statusClass;
+                    string statusText;
+                    if (s.IsActive)
+                    {
+                        statusClass = "btn-success";
+                        statusText = "Aktif";
+                    }
+                    else
+                    {
+                        statusClass = "btn-outline-secondary";
+                        statusText = "İptal";
+                    }
+                    <tr>
+                        <td>@s.FileName</td>
+                        <td>@s.OwnerName</td>
+                        @* Link: tıklanınca seçilen, kopyalanabilir salt-okunur kutu + yeni sekmede açma *@
+                        <td style="min-width:220px">
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control font-monospace" value="@link" readonly onclick="this.select()" />
+                                <a href="@link" target="_blank" class="btn btn-outline-secondary" title="Aç"><i class="bi bi-box-arrow-up-right"></i></a>
+                            </div>
+                        </td>
+                        <td class="small text-muted">@s.Created.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="small @expireClass">@expireText</td>
+                        <td>@s.DownloadCount</td>
+                        @* Aktif/İptal butonu: tıklanınca aşağıdaki script AJAX ile ToggleStatus'a gider *@
+                        <td>
+                            <button type="button" class="btn btn-sm status-btn @statusClass"
+                                    data-url="@Url.Action("ToggleStatus", "Share", new { id = s.Id })">@statusText</button>
+                        </td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Sil"
+                                    data-delete-url="@Url.Action("Delete", "Share", new { id = s.Id })"
+                                    data-confirm="Paylaşım silinsin mi?"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Henüz paylaşım yok.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // AJAX ile paylaşımı aktif/iptal etme, sayfa yenilenmez
+        $(document).on('click', '.status-btn', function () {
+            var btn = $(this);
+            // 1) Butonun data-url'indeki ToggleStatus action'ına POST at
+            ajaxPost(btn.data('url'))
+                .done(function (res) {
+                    // 2) Sonucu bildirim olarak göster; başarısızsa dur
+                    showToast(res.message, res.status);
+                    if (!res.status) {
+                        return;
+                    }
+
+                    // 3) res.data yeni IsActive değeridir; buton rengini ve yazısını güncelle
+                    if (res.data) {
+                        btn.removeClass('btn-outline-secondary').addClass('btn-success').text('Aktif');
+                    } else {
+                        btn.removeClass('btn-success').addClass('btn-outline-secondary').text('İptal');
+                    }
+                })
+                .fail(function () {
+                    showToast('İşlem sırasında bir hata oluştu.', false);
+                });
+        });
+    </script>
+}

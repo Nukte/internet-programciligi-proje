@@ -1,9 +1,12 @@
-namespace _20251129013_AliKemalKara_DosyaYonetimPortali.Models
+namespace FilePortal.Models
 {
     public class ErrorViewModel
     {
         public string? RequestId { get; set; }
 
-        public bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+        public bool ShowRequestId
+        {
+            get { return !string.IsNullOrEmpty(RequestId); }
+        }
     }
 }

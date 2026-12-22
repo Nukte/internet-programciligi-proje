@@ -488,3 +488,7 @@ $RECYCLE.BIN/
 
 # Yuklenen dosyalar
 Uploads/
+
+# Kullanýcýlarýn yüklediði profil fotoðraflarý (varsayýlan resim hariç)
+**/wwwroot/userPhotos/*
+!**/wwwroot/userPhotos/no-img.png

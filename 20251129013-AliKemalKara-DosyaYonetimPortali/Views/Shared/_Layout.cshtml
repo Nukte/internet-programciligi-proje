@@ -1,6 +1,5 @@
-﻿<!DOCTYPE html>
-@* Kullanıcı tarafının ana şablonu (layout). Modeli yok.
-   Üst menü, TempData mesajları, alt bilgi ve ortak script'ler burada; her sayfanın içeriği @RenderBody() yerine gelir. *@
+﻿@* Kullanıcı tarafının şablonu: üst menü, sayfa içeriği (@RenderBody), alt bilgi ve ortak script'ler *@
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
@@ -14,42 +13,51 @@
     <header>
         <nav class="navbar navbar-expand-md navbar-dark bg-primary shadow-sm">
             <div class="container">
-                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">
+                <a class="navbar-brand fw-semibold" asp-controller="Home" asp-action="Index">
                     <i class="bi bi-cloud-arrow-up-fill me-1"></i> Dosya Yönetim Portalı
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#anaMenu"
-                        aria-controls="anaMenu" aria-expanded="false" aria-label="Menüyü aç/kapat">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainMenu"
+                        aria-controls="mainMenu" aria-expanded="false" aria-label="Menüyü aç/kapat">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="collapse navbar-collapse" id="anaMenu">
-                    @* Sol menü: giriş yapan kullanıcı ek olarak Dosyalarım ve Çöp Kutusu linklerini görür *@
+                <div class="collapse navbar-collapse" id="mainMenu">
                     <ul class="navbar-nav me-auto">
-                        <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a></li>
-                        @if (User.Identity?.IsAuthenticated == true)
+                        <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Index">Ana Sayfa</a></li>
+                        @if (User.Identity.IsAuthenticated)
                         {
-                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Dosyalar" asp-action="Index">Dosyalarım</a></li>
-                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Dosyalar" asp-action="CopKutusu">Çöp Kutusu</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="MyFiles" asp-action="Index">Dosyalarım</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="MyFiles" asp-action="Trash">Çöp Kutusu</a></li>
                         }
                     </ul>
-                    @* Sağ menü: giriş yapmışsa (Admin ise panel linki) + ad + Çıkış; yapmamışsa Giriş / Kayıt *@
-                    <ul class="navbar-nav">
-                        @if (User.Identity?.IsAuthenticated == true)
+                    <ul class="navbar-nav align-items-md-center">
+                        @if (User.Identity.IsAuthenticated)
                         {
                             @if (User.IsInRole("Admin"))
                             {
-                                <li class="nav-item"><a class="nav-link" asp-area="Admin" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-speedometer2"></i> Yönetim Paneli</a></li>
+                                <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Index"><i class="bi bi-speedometer2"></i> Yönetim Paneli</a></li>
                             }
-                            <li class="nav-item"><span class="nav-link text-white-50"><i class="bi bi-person-circle"></i> @User.Identity.Name</span></li>
-                            <li class="nav-item">
-                                <form asp-area="" asp-controller="Hesap" asp-action="Cikis" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-link nav-link">Çıkış</button>
-                                </form>
+                            @* Kullanıcının adı ve fotoğrafı cookie'deki claim'lerden okunur (AppClaimsPrincipalFactory) *@
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" data-bs-toggle="dropdown">
+                                    <img src="~/userPhotos/@User.FindFirst("PhotoUrl")?.Value" class="rounded-circle border border-light" width="28" height="28" style="object-fit:cover" alt="" />
+                                    @User.FindFirst("FullName")?.Value
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><a class="dropdown-item" asp-controller="Home" asp-action="Profile"><i class="bi bi-person"></i> Profilim</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Home" asp-action="ChangePassword"><i class="bi bi-key"></i> Parola Değiştir</a></li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="Home" asp-action="Logout" method="post">
+                                            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i> Çıkış</button>
+                                        </form>
+                                    </li>
+                                </ul>
                             </li>
                         }
                         else
                         {
-                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Hesap" asp-action="Giris">Giriş Yap</a></li>
-                            <li class="nav-item"><a class="btn btn-light btn-sm ms-md-2 mt-1" asp-area="" asp-controller="Hesap" asp-action="Kayit">Kayıt Ol</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Login">Giriş Yap</a></li>
+                            <li class="nav-item"><a class="btn btn-light btn-sm ms-md-2" asp-controller="Home" asp-action="Register">Kayıt Ol</a></li>
                         }
                     </ul>
                 </div>
@@ -58,15 +66,6 @@
     </header>
 
     <main role="main" class="container py-4 flex-grow-1">
-        @* Controller'ın TempData["Mesaj"] / TempData["Hata"] ile bıraktığı tek seferlik uyarılar *@
-        @if (TempData["Mesaj"] is string mesaj)
-        {
-            <div class="alert alert-success alert-dismissible fade show">@mesaj<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-        }
-        @if (TempData["Hata"] is string hata)
-        {
-            <div class="alert alert-danger alert-dismissible fade show">@hata<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-        }
         @RenderBody()
     </main>
 
@@ -74,14 +73,17 @@
         <div class="container small">&copy; 2026 Dosya Yönetim Portalı - Ali Kemal Kara</div>
     </footer>
 
-    @* site.js'teki bildir() fonksiyonu toast mesajlarını bu kutuya ekler *@
-    <div id="bildirimler" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+    @* AJAX bildirimleri (site.js -> showToast) bu kutuya eklenir *@
+    <div id="toastContainer" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 
-    @* AJAX POST'lar için anti-forgery token (site.js'teki ajaxPost bunu okur), ardından ortak script'ler *@
+    @* AJAX POST'lar için anti-forgery token (site.js -> ajaxPost bunu okur) *@
     @Html.AntiForgeryToken()
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
+
+    @* Controller'daki _notify.Success / _notify.Error mesajları *@
+    @await Component.InvokeAsync("Notyf")
 </body>
 </html>

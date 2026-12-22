@@ -1,5 +1,5 @@
 ﻿@* Ana sayfa (tanıtım sayfası). Modeli yok.
-   Giriş yapmışsa "Dosyalarıma Git", yapmamışsa Kayıt / Giriş butonları ve 4 özellik kartı gösterir. *@
+   Giriş yapmışsa "Dosyalarıma Git" (admin ise ayrıca "Yönetim Paneli"), yapmamışsa Kayıt / Giriş butonları ve 4 özellik kartı gösterir. *@
 @{
     ViewData["Title"] = "Ana Sayfa";
 }
@@ -11,12 +11,17 @@
     <div class="d-flex justify-content-center gap-2 mt-4">
         @if (User.Identity?.IsAuthenticated == true)
         {
-            <a asp-controller="Dosyalar" asp-action="Index" class="btn btn-primary btn-lg">Dosyalarıma Git</a>
+            <a asp-controller="MyFiles" asp-action="Index" class="btn btn-primary btn-lg">Dosyalarıma Git</a>
+            @* Admin rolündeki kullanıcıya yönetim paneli butonu *@
+            @if (User.IsInRole("Admin"))
+            {
+                <a asp-controller="Admin" asp-action="Index" class="btn btn-outline-dark btn-lg"><i class="bi bi-speedometer2"></i> Yönetim Paneli</a>
+            }
         }
         else
         {
-            <a asp-controller="Hesap" asp-action="Kayit" class="btn btn-primary btn-lg">Ücretsiz Kayıt Ol</a>
-            <a asp-controller="Hesap" asp-action="Giris" class="btn btn-outline-secondary btn-lg">Giriş Yap</a>
+            <a asp-controller="Home" asp-action="Register" class="btn btn-primary btn-lg">Ücretsiz Kayıt Ol</a>
+            <a asp-controller="Home" asp-action="Login" class="btn btn-outline-secondary btn-lg">Giriş Yap</a>
         }
     </div>
 </section>

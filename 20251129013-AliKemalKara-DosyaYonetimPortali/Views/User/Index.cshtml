@@ -1,0 +1,126 @@
+@* Admin > Kullanıcılar listesi: arama, kota kullanımı, aktif/pasif butonu (AJAX), roller, düzenle ve sil.
+   Modeli: List<UserModel>. Arama metni ViewBag.Q'da gelir. *@
+@model List<UserModel>
+@{
+    ViewData["Title"] = "Kullanıcılar";
+    Layout = "_LayoutAdmin";
+}
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        @* Arama formu: GET ile ?q=... olarak aynı sayfaya gider *@
+        <form method="get" asp-controller="User" asp-action="Index" class="d-flex gap-2">
+            <input name="q" value="@ViewBag.Q" class="form-control form-control-sm" placeholder="Ad, kullanıcı adı veya e-posta ara..." />
+            <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+        </form>
+        <a asp-controller="User" asp-action="Add" class="btn btn-sm btn-primary"><i class="bi bi-person-plus"></i> Yeni Kullanıcı</a>
+    </div>
+    @* Kullanıcı tablosu: her satır bir kullanıcı *@
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Ad Soyad</th><th>Kullanıcı Adı</th><th>E-posta</th><th>Rol</th><th>Dosya</th><th>Kota Kullanımı</th><th>Durum</th><th>Kayıt</th><th class="text-end">İşlemler</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    // Kota doluluk yüzdesi: kullanılan byte / (kota MB * 1024 * 1024), en fazla 100
+                    double percent = 0;
+                    if (u.QuotaMB > 0)
+                    {
+                        percent = Math.Min(100, u.UsedSize * 100.0 / (u.QuotaMB * 1024L * 1024));
+                    }
+
+                    // Kota %90'ı geçtiyse ilerleme çubuğu kırmızı
+                    string quotaClass = "";
+                    if (percent > 90)
+                    {
+                        quotaClass = "bg-danger";
+                    }
+
+                    // Rol rozetinin rengi: Admin rolü varsa kırmızı, diğerleri gri
+                    string roleClass = "bg-secondary";
+                    if (u.Roles != null && u.Roles.Contains("Admin"))
+                    {
+                        roleClass = "bg-danger";
+                    }
+
+                    // Durum butonunun rengi ve yazısı (aktif: yeşil "Aktif", pasif: gri "Pasif")
+                    string statusClass;
+                    string statusText;
+                    if (u.IsActive)
+                    {
+                        statusClass = "btn-success";
+                        statusText = "Aktif";
+                    }
+                    else
+                    {
+                        statusClass = "btn-outline-secondary";
+                        statusText = "Pasif";
+                    }
+                    <tr>
+                        <td class="fw-semibold text-nowrap">
+                            <img src="~/userPhotos/@u.PhotoUrl" class="rounded-circle me-2" width="32" height="32" style="object-fit:cover" alt="" />
+                            @u.FullName
+                        </td>
+                        <td>@u.UserName</td>
+                        <td>@u.Email</td>
+                        <td><span class="badge @roleClass">@u.Roles</span></td>
+                        <td>@u.FileCount</td>
+                        <td style="min-width:160px">
+                            <div class="progress" style="height:6px"><div class="progress-bar @quotaClass" style="width:@percent.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+                            <div class="small text-muted">@FileHelper.FormatSize(u.UsedSize) / @u.QuotaMB MB</div>
+                        </td>
+                        @* Aktif/Pasif butonu: tıklanınca aşağıdaki script AJAX ile ToggleStatus'a gider *@
+                        <td>
+                            <button type="button" class="btn btn-sm status-btn @statusClass"
+                                    data-url="@Url.Action("ToggleStatus", "User", new { id = u.Id })">
+                                @statusText
+                            </button>
+                        </td>
+                        <td class="small text-muted">@u.Created.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-sm btn-outline-primary" asp-controller="User" asp-action="Update" asp-route-id="@u.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Sil"
+                                    data-delete-url="@Url.Action("Delete", "User", new { id = u.Id })"
+                                    data-confirm="Kullanıcı ve bütün dosyaları silinsin mi?">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="9" class="text-center text-muted py-4">Kullanıcı bulunamadı.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // AJAX ile aktif/pasif değiştirme, sayfa yenilenmez
+        $(document).on('click', '.status-btn', function () {
+            var btn = $(this);
+            // 1) Butonun data-url'indeki ToggleStatus action'ına POST at
+            ajaxPost(btn.data('url'))
+                .done(function (res) {
+                    // 2) Sonucu bildirim olarak göster; başarısızsa dur
+                    showToast(res.message, res.status);
+                    if (!res.status) {
+                        return;
+                    }
+
+                    // 3) res.data yeni IsActive değeridir; buton rengini ve yazısını güncelle
+                    if (res.data) {
+                        btn.removeClass('btn-outline-secondary').addClass('btn-success').text('Aktif');
+                    } else {
+                        btn.removeClass('btn-success').addClass('btn-outline-secondary').text('Pasif');
+                    }
+                })
+                .fail(function () {
+                    showToast('İşlem sırasında bir hata oluştu.', false);
+                });
+        });
+    </script>
+}

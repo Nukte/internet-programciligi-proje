@@ -1,0 +1,45 @@
+@* Giriş sayfası. Modeli: LoginModel (UserName, Password, KeepMe, ReturnUrl).
+   Form HomeController.Login [HttpPost] action'ına gönderilir. Giriş kullanıcı adı ile yapılır. *@
+@model LoginModel
+@{
+    ViewData["Title"] = "Giriş Yap";
+}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h1 class="h4 mb-4 text-center"><i class="bi bi-box-arrow-in-right text-primary"></i> Giriş Yap</h1>
+                @* Giriş formu: ReturnUrl gizli alanda taşınır, giriş sonrası kullanıcı o sayfaya döner *@
+                <form asp-controller="Home" asp-action="Login" method="post">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+                    <div class="mb-3">
+                        <label asp-for="UserName" class="form-label"></label>
+                        <input asp-for="UserName" class="form-control" autocomplete="username" />
+                        <span asp-validation-for="UserName" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label"></label>
+                        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input asp-for="KeepMe" class="form-check-input" />
+                        <label asp-for="KeepMe" class="form-check-label"></label>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Giriş Yap</button>
+                </form>
+                <p class="text-center small mt-3 mb-0">Hesabın yok mu? <a asp-controller="Home" asp-action="Register">Kayıt ol</a></p>
+
+                @* Demo hesap bilgileri (sunum/test için) *@
+                <div class="alert alert-info small mt-4 mb-0">
+                    <div class="fw-semibold mb-1"><i class="bi bi-info-circle"></i> Demo Hesaplar</div>
+                    <div>Yönetici: <code>admin</code> / <code>Admin123!</code></div>
+                    <div>Kullanıcı: <code>demo</code> / <code>Demo123!</code></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@* İstemci tarafı doğrulama (jQuery Validation) script'leri *@
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

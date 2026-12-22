@@ -1,81 +1,91 @@
-using _20251129013_AliKemalKara_DosyaYonetimPortali.Data;
-using _20251129013_AliKemalKara_DosyaYonetimPortali.Models.Entities;
-using _20251129013_AliKemalKara_DosyaYonetimPortali.Repositories;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using System.Reflection;
+using AspNetCoreHero.ToastNotification;
+using AspNetCoreHero.ToastNotification.Extensions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
+using FilePortal.Helpers;
+using FilePortal.Localisation;
+using FilePortal.Models;
+using FilePortal.Repositories;
 
-// Uygulamanın başlangıç noktası.
-// 1. bölüm: servisleri kaydet (Dependency Injection)
-// 2. bölüm: istek hattını (middleware) ve rotaları ayarla, uygulamayı başlat
 var builder = WebApplication.CreateBuilder(args);
 
-// ---------------- 1. SERVİSLER ----------------
-
-// MVC: controller + view desteği
+// Add services to the container.
 builder.Services.AddControllersWithViews();
 
-// Veritabanı: AppDbContext, SQL Server'a appsettings.json'daki "Default" bağlantı cümlesiyle bağlanır
-builder.Services.AddDbContext<AppDbContext>(options =>
+// Repository'ler: her HTTP isteği için bir tane oluşturulur (Scoped)
+builder.Services.AddScoped(typeof(GenericRepository<>));
+builder.Services.AddScoped<FolderRepository>();
+builder.Services.AddScoped<FileRepository>();
+builder.Services.AddScoped<ShareRepository>();
+builder.Services.AddScoped<ActivityLogRepository>();
+
+builder.Services.AddDbContext<AppDbContext>(opt =>
 {
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Default"));
+    opt.UseSqlServer(builder.Configuration.GetConnectionString("sqlCon"));
 });
 
-// Repository: biri IRepository<X> isterse ona Repository<X> verilir. Scoped = her HTTP isteği için bir tane.
-builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+builder.Services.AddAutoMapper(cfg => { }, Assembly.GetExecutingAssembly());
 
-// AutoMapper: projedeki Profile sınıflarını (Mapping/MapProfile.cs) bulup dönüşüm kurallarını yükler
-builder.Services.AddAutoMapper(cfg => { }, typeof(Program).Assembly);
-
-// AJAX isteklerinde anti-forgery token, "RequestVerificationToken" adlı header ile gönderilir
-builder.Services.AddAntiforgery(options =>
+// Notyf: sağ altta çıkan bildirimler (_notify.Success("..."))
+builder.Services.AddNotyf(config =>
 {
-    options.HeaderName = "RequestVerificationToken";
+    config.DurationInSeconds = 5;
+    config.IsDismissable = true;
+    config.Position = NotyfPosition.BottomRight;
 });
 
-// Cookie bazlı oturum açma
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
+// AJAX isteklerinde anti-forgery token header'dan okunur
+builder.Services.AddAntiforgery(opt =>
+{
+    opt.HeaderName = "RequestVerificationToken";
+});
+
+// Identity: kullanıcı, rol, parola ve kilitleme ayarları
+builder.Services.AddIdentity<AppUser, AppRole>(options =>
+{
+    options.User.RequireUniqueEmail = true;
+
+    options.Password.RequiredLength = 6;
+    options.Password.RequireUppercase = true;
+
+    // 3 hatalı girişte hesap 3 dakika kilitlenir
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(3);
+    options.Lockout.MaxFailedAccessAttempts = 3;
+})
+.AddDefaultTokenProviders()
+.AddErrorDescriber<ErrorDescription>()
+.AddEntityFrameworkStores<AppDbContext>()
+.AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>();
+
+// Admin bir kullanıcıyı pasif yapınca SecurityStamp değişir; bu ayarla her istekte kontrol edilir
+// ve pasif kullanıcının oturumu hemen kapanır.
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.Zero;
+});
+
+// Identity'nin oturum cookie'si
+builder.Services.ConfigureApplicationCookie(opt =>
+{
+    var cookieBuilder = new CookieBuilder
     {
-        options.LoginPath = "/Hesap/Giris";                    // Giriş yapmamış kullanıcı buraya yönlendirilir
-        options.LogoutPath = "/Hesap/Cikis";
-        options.AccessDeniedPath = "/Hesap/ErisimEngellendi";  // Yetkisi olmayan kullanıcı buraya yönlendirilir
-        options.Cookie.Name = "DosyaPortali.Auth";
-        options.Cookie.HttpOnly = true;                        // JavaScript cookie'yi okuyamaz (güvenlik)
-        options.ExpireTimeSpan = TimeSpan.FromHours(2);        // Oturum süresi 2 saat
-        options.SlidingExpiration = true;                      // Kullanıcı işlem yaptıkça süre uzar
-
-        // Her istekte çalışır: yönetici kullanıcıyı pasif yaptıysa veya sildiyse oturumu hemen düşür
-        options.Events.OnValidatePrincipal = async context =>
-        {
-            var kullaniciRepo = context.HttpContext.RequestServices.GetRequiredService<IRepository<Kullanici>>();
-
-            // Cookie'deki kullanıcı Id'sini oku
-            var idYazisi = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
-
-            Kullanici? kullanici = null;
-            if (int.TryParse(idYazisi, out var kullaniciId))
-            {
-                kullanici = await kullaniciRepo.GetByIdAsync(kullaniciId);
-            }
-
-            // Kullanıcı artık yoksa veya pasifse oturumu kapat
-            if (kullanici == null || !kullanici.AktifMi)
-            {
-                context.RejectPrincipal();
-                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            }
-        };
-    });
+        Name = "FilePortalCookie"
+    };
+    opt.LoginPath = new PathString("/Home/Login");
+    opt.LogoutPath = new PathString("/Home/Logout");
+    opt.AccessDeniedPath = new PathString("/Home/AccessDenied");
+    opt.Cookie = cookieBuilder;
+    opt.ExpireTimeSpan = TimeSpan.FromDays(15);
+    opt.SlidingExpiration = true;
+});
 
 var app = builder.Build();
 
-// Açılışta bekleyen migration'ları uygula ve ilk admin/demo kullanıcılarını ekle
-await DbSeeder.SeedAsync(app.Services);
+// Veritabanını oluştur/güncelle, roller ve ilk kullanıcıları ekle
+await SeedData.SeedAsync(app.Services);
 
-// ---------------- 2. İSTEK HATTI (MIDDLEWARE) ----------------
-
+// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -83,20 +93,14 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();      // wwwroot içindeki css, js, resim dosyaları
+app.UseStaticFiles();
 
 app.UseRouting();
 
-// Sıra önemli: önce "kim bu?" (Authentication), sonra "buraya girebilir mi?" (Authorization)
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseNotyf();
 
-// Admin area rotası: /Admin/Kullanicilar/Index gibi adresler
-app.MapControllerRoute(
-    name: "areas",
-    pattern: "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}");
-
-// Varsayılan rota: /Hesap/Giris, /Dosyalar/Index gibi adresler
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
