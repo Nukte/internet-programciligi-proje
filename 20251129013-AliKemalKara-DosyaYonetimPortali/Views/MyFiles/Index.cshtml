@@ -32,7 +32,7 @@
         @* Açık klasör boşsa silinebilir (sadece ana dizin dışında) *@
         @if (Model.CurrentFolder != null && isEmpty)
         {
-            <form asp-controller="MyFiles" asp-action="DeleteFolder" asp-route-id="@Model.CurrentFolder.Id" method="post" class="d-inline" onsubmit="return confirm('Klasör silinsin mi?')">
+            <form asp-controller="MyFiles" asp-action="DeleteFolder" asp-route-id="@Model.CurrentFolder.Id" method="post" class="d-inline" data-confirm="Klasör silinsin mi?">
                 <button type="submit" class="btn btn-outline-danger"><i class="bi bi-folder-x"></i> Klasörü Sil</button>
             </form>
         }
@@ -73,7 +73,7 @@
                         <td class="text-muted">-</td>
                         <td class="small text-muted">@folder.Created.ToString("dd.MM.yyyy HH:mm")</td>
                         <td class="text-end">
-                            <form asp-controller="MyFiles" asp-action="DeleteFolder" asp-route-id="@folder.Id" method="post" class="d-inline" onsubmit="return confirm('Klasör silinsin mi?')">
+                            <form asp-controller="MyFiles" asp-action="DeleteFolder" asp-route-id="@folder.Id" method="post" class="d-inline" data-confirm="Klasör silinsin mi?">
                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Klasörü sil"><i class="bi bi-trash"></i></button>
                             </form>
                         </td>
@@ -133,9 +133,26 @@
     </div>
 </div>
 
+@* Paylaşım linki modalı: AJAX ile oluşturulan link burada gösterilir *@
+<div class="modal fade" id="shareModal" tabindex="-1" aria-labelledby="shareTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="shareTitle"><i class="bi bi-share text-success"></i> Paylaşım Linki</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+            <div class="modal-body">
+                <p id="shareMessage" class="small text-muted mb-2"></p>
+                <div class="input-group">
+                    <input id="shareLink" type="text" class="form-control font-monospace" readonly onclick="this.select()" />
+                    <button id="shareCopy" type="button" class="btn btn-outline-primary"><i class="bi bi-clipboard"></i> Kopyala</button>
+                </div>
+                <div class="form-text">Bu linke sahip olan herkes giriş yapmadan dosyayı indirebilir.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
-        // AJAX ile paylaşım linki oluşturup panoya kopyalar
+        // AJAX ile paylaşım linki oluşturup modalda gösterir
         $(document).on('click', '.share-btn', function () {
             // 1) Butonun data-url'indeki CreateShare action'ına POST at
             ajaxPost($(this).data('url'))
@@ -145,16 +162,26 @@
                         showToast(res.message, false);
                         return;
                     }
-                    // 3) Tarayıcı destekliyorsa linki panoya kopyala
-                    if (navigator.clipboard) {
-                        navigator.clipboard.writeText(res.data);
-                    }
-                    // 4) Linki ayrıca bir kutuda göster ki kullanıcı elle de kopyalayabilsin
-                    prompt(res.message + ' Link panoya kopyalandı:', res.data);
+                    // 3) Linki ve mesajı modala yaz, modalı aç
+                    $('#shareMessage').text(res.message);
+                    $('#shareLink').val(res.data);
+                    $('#shareCopy').html('<i class="bi bi-clipboard"></i> Kopyala');
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('shareModal')).show();
                 })
                 .fail(function () {
                     showToast('İşlem sırasında bir hata oluştu.', false);
                 });
+        });
+
+        // Kopyala butonu: linki panoya kopyalar (tarayıcı desteklemiyorsa kutudaki metni seçer)
+        $('#shareCopy').on('click', function () {
+            var link = $('#shareLink').val();
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(link);
+            } else {
+                $('#shareLink').select();
+            }
+            $(this).html('<i class="bi bi-check-lg"></i> Kopyalandı');
         });
     </script>
 }

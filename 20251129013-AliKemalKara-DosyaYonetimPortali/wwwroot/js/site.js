@@ -44,6 +44,39 @@ function showToast(message, success) {
     });
 }
 
+// Tarayıcının confirm() penceresi yerine Bootstrap modalı ile onay sorar.
+// Kullanıcı "Evet"e basarsa onYes fonksiyonu çalışır.
+function askConfirm(message, onYes) {
+    // 1) Modal sayfada yoksa bir kere oluştur
+    var modal = $('#confirmModal');
+    if (modal.length === 0) {
+        modal = $(
+            '<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">' +
+            '  <div class="modal-dialog modal-dialog-centered modal-sm">' +
+            '    <div class="modal-content">' +
+            '      <div class="modal-body text-center p-4">' +
+            '        <i class="bi bi-exclamation-triangle text-warning fs-1 d-block mb-2"></i>' +
+            '        <p class="confirm-text mb-0"></p>' +
+            '      </div>' +
+            '      <div class="modal-footer justify-content-center border-0 pt-0">' +
+            '        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Vazgeç</button>' +
+            '        <button type="button" class="btn btn-danger confirm-yes">Evet</button>' +
+            '      </div>' +
+            '    </div>' +
+            '  </div>' +
+            '</div>');
+        $('body').append(modal);
+    }
+
+    // 2) Soruyu yaz; "Evet"e basılınca modalı kapat ve onYes'i çalıştır
+    modal.find('.confirm-text').text(message);
+    modal.find('.confirm-yes').off('click').on('click', function () {
+        bootstrap.Modal.getOrCreateInstance(modal[0]).hide();
+        onYes();
+    });
+    bootstrap.Modal.getOrCreateInstance(modal[0]).show();
+}
+
 // data-delete-url özelliği olan bütün "Sil" butonları: onay alır, AJAX ile siler, satırı tablodan kaldırır.
 $(document).on('click', '[data-delete-url]', function () {
     var btn = $(this);
@@ -53,22 +86,35 @@ $(document).on('click', '[data-delete-url]', function () {
     if (!confirmText) {
         confirmText = 'Silmek istediğinize emin misiniz?';
     }
-    if (!confirm(confirmText)) {
+
+    askConfirm(confirmText, function () {
+        // 2) Silme adresine AJAX POST at
+        ajaxPost(btn.data('delete-url'))
+            .done(function (res) {
+                // 3) Sunucunun cevabını göster, başarılıysa satırı yavaşça kaldır
+                showToast(res.message, res.status);
+                if (res.status) {
+                    btn.closest('tr').fadeOut(300, function () {
+                        $(this).remove();
+                    });
+                }
+            })
+            .fail(function () {
+                showToast('İşlem sırasında bir hata oluştu.', false);
+            });
+    });
+});
+
+// data-confirm özelliği olan formlar (örn. klasör silme): göndermeden önce onay sorar
+$(document).on('submit', 'form[data-confirm]', function (e) {
+    var form = this;
+    // Onay verildiyse işaretlenir; ikinci gönderimde tekrar sorulmaz
+    if ($(form).data('confirmed')) {
         return;
     }
-
-    // 2) Silme adresine AJAX POST at
-    ajaxPost(btn.data('delete-url'))
-        .done(function (res) {
-            // 3) Sunucunun cevabını göster, başarılıysa satırı yavaşça kaldır
-            showToast(res.message, res.status);
-            if (res.status) {
-                btn.closest('tr').fadeOut(300, function () {
-                    $(this).remove();
-                });
-            }
-        })
-        .fail(function () {
-            showToast('İşlem sırasında bir hata oluştu.', false);
-        });
+    e.preventDefault();
+    askConfirm($(form).data('confirm'), function () {
+        $(form).data('confirmed', true);
+        form.submit();
+    });
 });
