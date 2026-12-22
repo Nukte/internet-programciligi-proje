@@ -3,9 +3,11 @@ using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using FilePortal.Helpers;
+using FilePortal.Hubs;
 using FilePortal.Models;
 using FilePortal.Repositories;
 using FilePortal.ViewModels;
@@ -24,11 +26,14 @@ namespace FilePortal.Controllers
         private readonly IMapper _mapper;
         private readonly INotyfService _notify;
         private readonly IWebHostEnvironment _env;
+        private readonly IHubContext<GeneralHub> _generalHub;
         ResultModel _result = new ResultModel();
 
         public MyFilesController(FileRepository fileRepository, FolderRepository folderRepository, ShareRepository shareRepository,
-            ActivityLogRepository logRepository, UserManager<AppUser> userManager, IMapper mapper, INotyfService notify, IWebHostEnvironment env)
+            ActivityLogRepository logRepository, UserManager<AppUser> userManager, IMapper mapper, INotyfService notify, IWebHostEnvironment env,
+            IHubContext<GeneralHub> generalHub)
         {
+            _generalHub = generalHub;
             _fileRepository = fileRepository;
             _folderRepository = folderRepository;
             _shareRepository = shareRepository;
@@ -43,6 +48,31 @@ namespace FilePortal.Controllers
         private string CurrentUserId
         {
             get { return _userManager.GetUserId(User); }
+        }
+
+        // SignalR: dosya sayısı değişince admin dashboard'una yeni sayıyı ve işlemi gönderir
+        private async Task SendFileInfoAsync(string eventName, string action, string message)
+        {
+            var model = new HubModel();
+            model.Count = await _fileRepository.Where(f => f.IsActive).CountAsync();
+            model.TotalSize = FileHelper.FormatSize(await _fileRepository.Where(f => true).SumAsync(f => f.Size));
+            model.Action = action;
+            model.Message = message;
+            model.UserFullName = User.FindFirst("FullName")?.Value;
+            model.Created = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            await _generalHub.Clients.All.SendAsync(eventName, model);
+        }
+
+        // SignalR: paylaşım oluşturulunca aktif paylaşım sayısını gönderir
+        private async Task SendShareInfoAsync(string eventName, string action, string message)
+        {
+            var model = new HubModel();
+            model.Count = await _shareRepository.Where(s => s.IsActive).CountAsync();
+            model.Action = action;
+            model.Message = message;
+            model.UserFullName = User.FindFirst("FullName")?.Value;
+            model.Created = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            await _generalHub.Clients.All.SendAsync(eventName, model);
         }
 
         public async Task<IActionResult> Index(int? folderId)
@@ -154,7 +184,9 @@ namespace FilePortal.Controllers
             fileItem.Updated = DateTime.Now;
             await _fileRepository.AddAsync(fileItem);
 
-            await _logRepository.AddLogAsync(CurrentUserId, "Dosya Yükleme", User.Identity.Name + " '" + fileItem.OriginalName + "' dosyasını yükledi.");
+            string logText = User.Identity.Name + " '" + fileItem.OriginalName + "' dosyasını yükledi.";
+            await _logRepository.AddLogAsync(CurrentUserId, "Dosya Yükleme", logText);
+            await SendFileInfoAsync("onFileAdd", "Dosya Yükleme", logText);
             _notify.Success("Dosya Yüklendi.");
             return RedirectToAction("Index", new { folderId });
         }
@@ -251,7 +283,9 @@ namespace FilePortal.Controllers
             fileItem.IsActive = false;
             fileItem.Updated = DateTime.Now;
             await _fileRepository.UpdateAsync(fileItem);
-            await _logRepository.AddLogAsync(CurrentUserId, "Çöpe Taşıma", User.Identity.Name + " '" + fileItem.OriginalName + "' dosyasını çöpe taşıdı.");
+            string logText = User.Identity.Name + " '" + fileItem.OriginalName + "' dosyasını çöpe taşıdı.";
+            await _logRepository.AddLogAsync(CurrentUserId, "Çöpe Taşıma", logText);
+            await SendFileInfoAsync("onFileUpdate", "Çöpe Taşıma", logText);
 
             _result.Status = true;
             _result.Message = "Dosya çöp kutusuna taşındı.";
@@ -291,7 +325,9 @@ namespace FilePortal.Controllers
             fileItem.IsActive = true;
             fileItem.Updated = DateTime.Now;
             await _fileRepository.UpdateAsync(fileItem);
-            await _logRepository.AddLogAsync(CurrentUserId, "Geri Alma", User.Identity.Name + " '" + fileItem.OriginalName + "' dosyasını geri aldı.");
+            string logText = User.Identity.Name + " '" + fileItem.OriginalName + "' dosyasını geri aldı.";
+            await _logRepository.AddLogAsync(CurrentUserId, "Geri Alma", logText);
+            await SendFileInfoAsync("onFileUpdate", "Geri Alma", logText);
             _notify.Success("Dosya Geri Alındı.");
             return RedirectToAction("Trash");
         }
@@ -311,7 +347,9 @@ namespace FilePortal.Controllers
 
             await _fileRepository.DeleteAsync(id);
             FileHelper.DeleteFromDisk(_env, fileItem.StoredName);
-            await _logRepository.AddLogAsync(CurrentUserId, "Kalıcı Silme", User.Identity.Name + " '" + fileItem.OriginalName + "' dosyasını kalıcı olarak sildi.");
+            string logText = User.Identity.Name + " '" + fileItem.OriginalName + "' dosyasını kalıcı olarak sildi.";
+            await _logRepository.AddLogAsync(CurrentUserId, "Kalıcı Silme", logText);
+            await SendFileInfoAsync("onFileDelete", "Kalıcı Silme", logText);
 
             _result.Status = true;
             _result.Message = "Dosya kalıcı olarak silindi.";
@@ -339,7 +377,9 @@ namespace FilePortal.Controllers
             share.Created = DateTime.Now;
             share.Updated = DateTime.Now;
             await _shareRepository.AddAsync(share);
-            await _logRepository.AddLogAsync(CurrentUserId, "Paylaşım", User.Identity.Name + " '" + fileItem.OriginalName + "' için paylaşım linki oluşturdu.");
+            string logText = User.Identity.Name + " '" + fileItem.OriginalName + "' için paylaşım linki oluşturdu.";
+            await _logRepository.AddLogAsync(CurrentUserId, "Paylaşım", logText);
+            await SendShareInfoAsync("onShareAdd", "Paylaşım", logText);
 
             _result.Status = true;
             _result.Message = "Paylaşım linki oluşturuldu (7 gün geçerli).";

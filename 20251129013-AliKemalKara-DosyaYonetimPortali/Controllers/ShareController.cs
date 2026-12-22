@@ -2,7 +2,9 @@ using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using FilePortal.Hubs;
 using FilePortal.Models;
 using FilePortal.Repositories;
 using FilePortal.ViewModels;
@@ -17,14 +19,29 @@ namespace FilePortal.Controllers
         private readonly ActivityLogRepository _logRepository;
         private readonly UserManager<AppUser> _userManager;
         private readonly IMapper _mapper;
+        private readonly IHubContext<GeneralHub> _generalHub;
         ResultModel _result = new ResultModel();
 
-        public ShareController(ShareRepository shareRepository, ActivityLogRepository logRepository, UserManager<AppUser> userManager, IMapper mapper)
+        public ShareController(ShareRepository shareRepository, ActivityLogRepository logRepository, UserManager<AppUser> userManager, IMapper mapper,
+            IHubContext<GeneralHub> generalHub)
         {
+            _generalHub = generalHub;
             _shareRepository = shareRepository;
             _logRepository = logRepository;
             _userManager = userManager;
             _mapper = mapper;
+        }
+
+        // SignalR: dashboard'a aktif paylaşım sayısını ve yapılan işlemi gönderir
+        private async Task SendShareInfoAsync(string eventName, string action, string message)
+        {
+            var model = new HubModel();
+            model.Count = await _shareRepository.Where(s => s.IsActive).CountAsync();
+            model.Action = action;
+            model.Message = message;
+            model.UserFullName = User.FindFirst("FullName")?.Value;
+            model.Created = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            await _generalHub.Clients.All.SendAsync(eventName, model);
         }
 
         public async Task<IActionResult> Index()
@@ -65,7 +82,9 @@ namespace FilePortal.Controllers
             {
                 statusText = "iptal edildi";
             }
-            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Paylaşım Durumu", "#" + id + " numaralı paylaşım " + statusText + ".");
+            string logText = "#" + id + " numaralı paylaşım " + statusText + ".";
+            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Paylaşım Durumu", logText);
+            await SendShareInfoAsync("onShareUpdate", "Paylaşım Durumu", logText);
 
             _result.Status = true;
             _result.Message = "Paylaşım " + statusText + ".";
@@ -87,7 +106,9 @@ namespace FilePortal.Controllers
             }
 
             await _shareRepository.DeleteAsync(id);
-            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Paylaşım Silme", "#" + id + " numaralı paylaşım silindi.");
+            string logText = "#" + id + " numaralı paylaşım silindi.";
+            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Paylaşım Silme", logText);
+            await SendShareInfoAsync("onShareDelete", "Paylaşım Silme", logText);
 
             _result.Status = true;
             _result.Message = "Paylaşım silindi.";

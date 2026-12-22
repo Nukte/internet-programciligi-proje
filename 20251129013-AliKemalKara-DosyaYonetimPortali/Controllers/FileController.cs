@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using FilePortal.Helpers;
+using FilePortal.Hubs;
 using FilePortal.Models;
 using FilePortal.Repositories;
 using FilePortal.ViewModels;
@@ -20,11 +22,13 @@ namespace FilePortal.Controllers
         private readonly UserManager<AppUser> _userManager;
         private readonly IMapper _mapper;
         private readonly IWebHostEnvironment _env;
+        private readonly IHubContext<GeneralHub> _generalHub;
         ResultModel _result = new ResultModel();
 
         public FileController(FileRepository fileRepository, ActivityLogRepository logRepository, UserManager<AppUser> userManager,
-            IMapper mapper, IWebHostEnvironment env)
+            IMapper mapper, IWebHostEnvironment env, IHubContext<GeneralHub> generalHub)
         {
+            _generalHub = generalHub;
             _fileRepository = fileRepository;
             _logRepository = logRepository;
             _userManager = userManager;
@@ -90,7 +94,18 @@ namespace FilePortal.Controllers
 
             await _fileRepository.DeleteAsync(id);
             FileHelper.DeleteFromDisk(_env, fileItem.StoredName);
-            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Admin Dosya Silme", "'" + fileItem.OriginalName + "' dosyası yönetici tarafından silindi.");
+            string logText = "'" + fileItem.OriginalName + "' dosyası yönetici tarafından silindi.";
+            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Admin Dosya Silme", logText);
+
+            // SignalR: dashboard'daki dosya sayısını ve toplam alanı güncelle
+            var hubModel = new HubModel();
+            hubModel.Count = await _fileRepository.Where(f => f.IsActive).CountAsync();
+            hubModel.TotalSize = FileHelper.FormatSize(await _fileRepository.Where(f => true).SumAsync(f => f.Size));
+            hubModel.Action = "Admin Dosya Silme";
+            hubModel.Message = logText;
+            hubModel.UserFullName = User.FindFirst("FullName")?.Value;
+            hubModel.Created = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            await _generalHub.Clients.All.SendAsync("onFileDelete", hubModel);
 
             _result.Status = true;
             _result.Message = "Dosya kalıcı olarak silindi.";

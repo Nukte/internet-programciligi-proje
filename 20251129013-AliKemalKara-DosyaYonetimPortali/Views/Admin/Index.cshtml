@@ -5,6 +5,9 @@
     ViewData["Title"] = "Dashboard";
     Layout = "_LayoutAdmin";
 }
+@* SignalR'dan gelen son işlem burada kısa süre görünür (hocanın divResult örneği gibi) *@
+<div id="divResult" style="display:none"></div>
+
 @* 4 istatistik kartı *@
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
@@ -92,3 +95,78 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // HUB Bağlantı: Program.cs'teki app.MapHub<GeneralHub>("/general-hub") adresine bağlanır
+        var connectionHub = new signalR.HubConnectionBuilder()
+            .withUrl("/general-hub", signalR.HttpTransportType.WebSockets)
+            .configureLogging(signalR.LogLevel.Information)
+            .build();
+
+        // Gelen işlemi "Son İşlemler" listesinin en üstüne ekler ve üstte kısa bir uyarı gösterir.
+        // d: controller'dan gönderilen HubModel (d.action, d.message, d.userFullName, d.created)
+        function addActivity(d) {
+            var li = $('<li class="list-group-item"></li>');
+            var top = $('<div class="d-flex justify-content-between"></div>');
+            top.append($('<span class="badge bg-primary"></span>').text(d.action));
+            top.append($('<span class="small text-muted"></span>').text(d.created));
+            li.append(top);
+            li.append($('<div class="small mt-1"></div>').text(d.message));
+
+            var userName = "-";
+            if (d.userFullName) {
+                userName = d.userFullName;
+            }
+            li.append($('<div class="small text-muted"></div>').text(userName));
+
+            // Yeni satır en üste eklenir; liste 8 satırı geçmesin
+            $("#activityList").prepend(li.hide().fadeIn(600));
+            $("#activityList li:gt(7)").remove();
+
+            $("#divResult")
+                .stop(true, true)
+                .show()
+                .removeClass()
+                .addClass("alert alert-info")
+                .text(d.action + ": " + d.message)
+                .fadeOut(5000);
+        }
+
+        // Dosya HUB: dosya sayısı ve toplam alan güncellenir
+        function onFileChange(d) {
+            $("#fileCount").html(d.count);
+            $("#totalSize").html(d.totalSize);
+            addActivity(d);
+        }
+        connectionHub.on("onFileAdd", onFileChange);
+        connectionHub.on("onFileUpdate", onFileChange);
+        connectionHub.on("onFileDelete", onFileChange);
+
+        // Kullanıcı HUB: kullanıcı sayısı güncellenir
+        function onUserChange(d) {
+            $("#userCount").html(d.count);
+            addActivity(d);
+        }
+        connectionHub.on("onUserAdd", onUserChange);
+        connectionHub.on("onUserDelete", onUserChange);
+
+        // Paylaşım HUB: aktif paylaşım sayısı güncellenir
+        function onShareChange(d) {
+            $("#shareCount").html(d.count);
+            addActivity(d);
+        }
+        connectionHub.on("onShareAdd", onShareChange);
+        connectionHub.on("onShareUpdate", onShareChange);
+        connectionHub.on("onShareDelete", onShareChange);
+
+        // start connection
+        function fullfilled() {
+            console.log("Bağlantı Başarılı");
+        }
+        function rejected() {
+            console.log("Bağlantı Hatalı");
+        }
+        connectionHub.start().then(fullfilled, rejected);
+    </script>
+}

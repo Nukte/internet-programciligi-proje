@@ -3,8 +3,10 @@ using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using FilePortal.Helpers;
+using FilePortal.Hubs;
 using FilePortal.Models;
 using FilePortal.Repositories;
 using FilePortal.ViewModels;
@@ -21,17 +23,31 @@ namespace FilePortal.Controllers
         private readonly IMapper _mapper;
         private readonly INotyfService _notify;
         private readonly IWebHostEnvironment _env;
+        private readonly IHubContext<GeneralHub> _generalHub;
         ResultModel _result = new ResultModel();
 
         public UserController(UserManager<AppUser> userManager, FileRepository fileRepository, ActivityLogRepository logRepository,
-            IMapper mapper, INotyfService notify, IWebHostEnvironment env)
+            IMapper mapper, INotyfService notify, IWebHostEnvironment env, IHubContext<GeneralHub> generalHub)
         {
+            _generalHub = generalHub;
             _userManager = userManager;
             _fileRepository = fileRepository;
             _logRepository = logRepository;
             _mapper = mapper;
             _notify = notify;
             _env = env;
+        }
+
+        // SignalR: dashboard'a kullanıcı sayısını ve yapılan işlemi gönderir
+        private async Task SendUserInfoAsync(string eventName, string action, string message)
+        {
+            var model = new HubModel();
+            model.Count = await _userManager.Users.CountAsync();
+            model.Action = action;
+            model.Message = message;
+            model.UserFullName = User.FindFirst("FullName")?.Value;
+            model.Created = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            await _generalHub.Clients.All.SendAsync(eventName, model);
         }
 
         public async Task<IActionResult> Index(string? q)
@@ -96,7 +112,9 @@ namespace FilePortal.Controllers
             }
             await _userManager.AddToRoleAsync(user, "Uye");
 
-            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Kullanıcı Ekleme", user.UserName + " kullanıcısı eklendi.");
+            string logText = user.UserName + " kullanıcısı eklendi.";
+            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Kullanıcı Ekleme", logText);
+            await SendUserInfoAsync("onUserAdd", "Kullanıcı Ekleme", logText);
             _notify.Success("Kullanıcı Eklendi.");
             return RedirectToAction("Index");
         }
@@ -249,7 +267,9 @@ namespace FilePortal.Controllers
                 return Json(_result);
             }
 
-            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Kullanıcı Silme", user.UserName + " kullanıcısı silindi.");
+            string logText = user.UserName + " kullanıcısı silindi.";
+            await _logRepository.AddLogAsync(_userManager.GetUserId(User), "Kullanıcı Silme", logText);
+            await SendUserInfoAsync("onUserDelete", "Kullanıcı Silme", logText);
             _result.Status = true;
             _result.Message = "Kullanıcı silindi.";
             return Json(_result);

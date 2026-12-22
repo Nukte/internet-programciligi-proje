@@ -4,6 +4,7 @@ using AspNetCoreHero.ToastNotification.Extensions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using FilePortal.Helpers;
+using FilePortal.Hubs;
 using FilePortal.Localisation;
 using FilePortal.Models;
 using FilePortal.Repositories;
@@ -34,6 +35,9 @@ builder.Services.AddNotyf(config =>
     config.IsDismissable = true;
     config.Position = NotyfPosition.BottomRight;
 });
+
+// SignalR: admin dashboard'u canlı güncellemek için
+builder.Services.AddSignalR();
 
 // AJAX isteklerinde anti-forgery token header'dan okunur
 builder.Services.AddAntiforgery(opt =>
@@ -104,5 +108,8 @@ app.UseNotyf();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+// SignalR hub adresi: dashboard'daki JavaScript buraya bağlanır
+app.MapHub<GeneralHub>("/general-hub");
 
 app.Run();

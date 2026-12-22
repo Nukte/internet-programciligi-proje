@@ -3,6 +3,9 @@ using AspNetCoreHero.ToastNotification.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using FilePortal.Hubs;
 using FilePortal.Models;
 using FilePortal.Repositories;
 using FilePortal.ViewModels;
@@ -18,10 +21,12 @@ namespace FilePortal.Controllers
         private readonly ActivityLogRepository _logRepository;
         private readonly INotyfService _notify;
         private readonly IWebHostEnvironment _env;
+        private readonly IHubContext<GeneralHub> _generalHub;
 
         public HomeController(UserManager<AppUser> userManager, SignInManager<AppUser> signInManager, RoleManager<AppRole> roleManager,
-            ActivityLogRepository logRepository, INotyfService notify, IWebHostEnvironment env)
+            ActivityLogRepository logRepository, INotyfService notify, IWebHostEnvironment env, IHubContext<GeneralHub> generalHub)
         {
+            _generalHub = generalHub;
             _userManager = userManager;
             _signInManager = signInManager;
             _roleManager = roleManager;
@@ -154,7 +159,17 @@ namespace FilePortal.Controllers
             }
             await _userManager.AddToRoleAsync(user, "Uye");
 
-            await _logRepository.AddLogAsync(user.Id, "Kayıt", user.UserName + " sisteme kayıt oldu.");
+            string logText = user.UserName + " sisteme kayıt oldu.";
+            await _logRepository.AddLogAsync(user.Id, "Kayıt", logText);
+
+            // SignalR: admin dashboard'undaki kullanıcı sayısı anında artsın
+            var hubModel = new HubModel();
+            hubModel.Count = await _userManager.Users.CountAsync();
+            hubModel.Action = "Kayıt";
+            hubModel.Message = logText;
+            hubModel.UserFullName = user.FullName;
+            hubModel.Created = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            await _generalHub.Clients.All.SendAsync("onUserAdd", hubModel);
             _notify.Success("Üye Kaydı Yapılmıştır. Oturum Açınız");
             return RedirectToAction("Login");
         }
